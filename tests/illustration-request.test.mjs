@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createIllustrationRequest } from "../lib/ingest/illustration-request.ts";
+import {
+  createIllustrationClientConfig,
+  createIllustrationRequest,
+} from "../lib/ingest/illustration-request.ts";
+
+test("image generation uses the API version that supports image responses", () => {
+  assert.deepEqual(createIllustrationClientConfig("test-key"), {
+    apiKey: "test-key",
+    apiVersion: "v1beta",
+  });
+});
 
 test("image generation explicitly requests an image response", () => {
   const request = createIllustrationRequest({

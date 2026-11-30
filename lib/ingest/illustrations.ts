@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import { getServerEnv } from "@/lib/env";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createIllustrationRequest } from "@/lib/ingest/illustration-request";
+import {
+  createIllustrationClientConfig,
+  createIllustrationRequest,
+} from "@/lib/ingest/illustration-request";
 
 const IMAGE_MODEL = "gemini-nano-banana-2.1";
 const MAX_ILLUSTRATIONS_PER_RUN = 2;
@@ -110,7 +113,7 @@ export async function generateMissingStoryIllustrations(admin: AdminClient) {
     .slice(0, MAX_ILLUSTRATIONS_PER_RUN);
   if (!toIllustrate.length) return { generatedImages: 0, imageWarning: null };
 
-  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+  const ai = new GoogleGenAI(createIllustrationClientConfig(GEMINI_API_KEY));
   let generatedImages = 0;
   const warnings: string[] = [];
   for (const story of toIllustrate) {
