@@ -163,3 +163,44 @@ test("title grouping matches close recent headlines but excludes old or publishe
   );
   assert.equal(findMatchingStory("AI news", candidates, now), null);
 });
+
+test("title grouping catches alternate headlines for one leadership reinstatement", () => {
+  const now = Date.now();
+  const candidates = [
+    {
+      id: "reinstatement",
+      headline:
+        "Nvidia Reinstates Jensen Huang as CEO Following Board Review",
+      title_fingerprint: fingerprintTitle(
+        "Nvidia Reinstates Jensen Huang as CEO Following Board Review",
+      ),
+      first_seen_at: new Date(now - 60_000).toISOString(),
+      status: "candidate",
+    },
+  ];
+
+  assert.equal(
+    findMatchingStory(
+      "Jensen Huang Reinstated as Nvidia Chief Executive After Brief Exit",
+      candidates,
+      now,
+    )?.id,
+    "reinstatement",
+  );
+  assert.equal(
+    findMatchingStory(
+      "Nvidia and AI Tech Stocks Retreat as Leadership Return Meets Scrutiny",
+      candidates,
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    findMatchingStory(
+      "Nvidia Reinstates Sarah Chen as CFO Following Board Review",
+      candidates,
+      now,
+    ),
+    null,
+  );
+});
