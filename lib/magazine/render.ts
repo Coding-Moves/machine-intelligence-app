@@ -4,6 +4,7 @@ import { escapeTex } from "./escape.ts";
 import type { MagazineTemplate } from "./template.ts";
 import type { IssuePlan, PlanStory } from "./plan.ts";
 import { sortPlanItems } from "./layout.ts";
+import { isMagazineImagePath } from "./image-file.ts";
 
 export type RenderStory = PlanStory & {
   sources: { name: string; url: string; publishedAt: string | null }[];
@@ -68,7 +69,9 @@ function renderContents(
   stories: RenderStory[],
   sections: MagazineTemplate["sections"],
 ) {
-  const headlineById = new Map(stories.map((story) => [story.id, story.headline]));
+  const headlineById = new Map(
+    stories.map((story) => [story.id, story.headline]),
+  );
   const orderedItems = sortPlanItems(plan.items, sections);
   const contents = sections
     .map((section) => {
@@ -184,10 +187,7 @@ function renderStory(story: RenderStory, presentation: string) {
     .join("\\quad\\textbar\\quad ");
   const style = presentation === "brief" ? "\\small " : "";
   const imagePath =
-    story.imagePath &&
-    /^images\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.png$/i.test(
-      story.imagePath,
-    )
+    story.imagePath && isMagazineImagePath(story.imagePath)
       ? story.imagePath
       : null;
   const image = imagePath

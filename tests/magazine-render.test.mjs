@@ -3,7 +3,16 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import test from "node:test";
 import { escapeTex } from "../lib/magazine/escape.ts";
+import {
+  isMagazineImagePath,
+  magazineImageFileName,
+} from "../lib/magazine/image-file.ts";
 import { renderMagazineTex } from "../lib/magazine/render.ts";
+
+const SMOKE_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAA//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJgDAf/Z",
+  "base64",
+);
 
 function createSmokePng() {
   function chunk(type, data) {
@@ -43,9 +52,27 @@ test("LaTeX text escaping protects TeX syntax and control characters", () => {
   );
 });
 
+test("magazine image paths accept only story-scoped PNG and JPEG files", () => {
+  const storyId = "11111111-1111-4111-8111-111111111111";
+  assert.equal(
+    magazineImageFileName(storyId, "drafts/image.JPG"),
+    `${storyId}.jpg`,
+  );
+  assert.equal(
+    magazineImageFileName(storyId, "drafts/image.jpeg"),
+    `${storyId}.jpeg`,
+  );
+  assert.equal(magazineImageFileName(storyId, "drafts/image.svg"), null);
+  assert.equal(magazineImageFileName("../secret", "image.jpg"), null);
+  assert.equal(isMagazineImagePath(`images/${storyId}.jpg`), true);
+  assert.equal(isMagazineImagePath(`images/${storyId}.png`), true);
+  assert.equal(isMagazineImagePath("../../secret.jpg"), false);
+});
+
 test("magazine renderer escapes hostile story text and keeps notes clearly labeled", async () => {
   const storyId = "11111111-1111-4111-8111-111111111111";
   const briefStoryId = "22222222-2222-4222-8222-222222222222";
+  const jpegStoryId = "33333333-3333-4333-8333-333333333333";
   const tex = await renderMagazineTex({
     title: "Test issue: AI & 50%",
     template: {
@@ -72,6 +99,12 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
           section: "pakistan",
           order: 2,
           presentation: "brief",
+        },
+        {
+          storyId: jpegStoryId,
+          section: "global",
+          order: 1,
+          presentation: "feature",
         },
       ],
       editorNote: "",
@@ -107,6 +140,16 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
         keyFacts: [],
         sources: [],
       },
+      {
+        id: jpegStoryId,
+        headline: "An AI research story with a JPEG illustration",
+        summary: "Researchers explain a new method in a peer-reviewed study.",
+        section: "global",
+        imagePath: `images/${jpegStoryId}.jpg`,
+        finalScore: 7,
+        keyFacts: [],
+        sources: [],
+      },
     ],
     editorNote: "A draft note for the editors to review before publication.",
     editorNoteApproved: false,
@@ -123,6 +166,12 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
     tex,
     new RegExp(`\\\\includegraphics\\[[^\\]]+\\]\\{images/${storyId}\\.png\\}`),
   );
+  assert.match(
+    tex,
+    new RegExp(
+      `\\\\includegraphics\\[[^\\]]+\\]\\{images/${jpegStoryId}\\.jpg\\}`,
+    ),
+  );
   assert.doesNotMatch(tex, /secret\.tex/);
   assert.doesNotMatch(tex, /STORIES BEYOND SECTION TARGET/);
   assert.doesNotMatch(tex, /APPROVED STORIES/);
@@ -135,6 +184,7 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
     await writeFile("latex/generated-render-smoke.tex", tex, "utf8");
     await mkdir("latex/images", { recursive: true });
     await writeFile(`latex/images/${storyId}.png`, createSmokePng());
+    await writeFile(`latex/images/${jpegStoryId}.jpg`, SMOKE_JPEG);
   }
 });
 

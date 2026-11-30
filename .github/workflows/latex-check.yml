@@ -4,10 +4,16 @@ on:
   push:
     paths:
       - "latex/**"
+      - "lib/magazine/image-file.ts"
+      - "lib/magazine/render.ts"
+      - "tests/magazine-render.test.mjs"
       - ".github/workflows/latex-check.yml"
   pull_request:
     paths:
       - "latex/**"
+      - "lib/magazine/image-file.ts"
+      - "lib/magazine/render.ts"
+      - "tests/magazine-render.test.mjs"
       - ".github/workflows/latex-check.yml"
   workflow_dispatch:
 
