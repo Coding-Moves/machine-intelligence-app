@@ -91,7 +91,7 @@ function renderContents(
     .join("\n");
 
   return [
-    "\\clearpage",
+    "\\Needspace{4\\baselineskip}",
     "\\section*{In This Issue}",
     "\\begin{multicols}{2}",
     "\\raggedcolumns",
@@ -154,7 +154,6 @@ function renderEditorNote(
     body,
     "\\vspace{0.6em}",
     `\\begin{flushright}\\small Under the academic supervision of\\\\\\textbf{${escapeTex(template.supervisorName)}}\\\\${escapeTex(template.supervisorTitle)}\\end{flushright}`,
-    "\\clearpage",
   ].join("\n");
 }
 
@@ -194,6 +193,7 @@ function renderStory(story: RenderStory, presentation: string) {
     ? `\\begin{center}\\includegraphics[width=0.85\\linewidth,height=${presentation === "feature" ? "5.2cm" : "3.2cm"},keepaspectratio]{${imagePath}}\\par\\footnotesize AI-generated editorial illustration\\end{center}`
     : "";
   return [
+    "\\Needspace{6\\baselineskip}",
     `\\phantomsection\\label{story-${story.id}}`,
     `\\subsection*{${titleSize} ${escapeTex(story.headline)}}`,
     image,
