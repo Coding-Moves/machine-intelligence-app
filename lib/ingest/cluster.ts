@@ -113,7 +113,7 @@ function leadershipChangeTokens(title: string) {
   return leadership && change;
 }
 
-function hasSharedNamedEntity(left: string, right: string) {
+function hasSharedNamedEntities(left: string, right: string) {
   const namedWords = (title: string) =>
     new Set(
       (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
@@ -122,14 +122,14 @@ function hasSharedNamedEntity(left: string, right: string) {
     );
   const leftNames = namedWords(left);
   const rightNames = namedWords(right);
-  return [...leftNames].some((name) => rightNames.has(name));
+  return [...leftNames].filter((name) => rightNames.has(name)).length >= 2;
 }
 
 function sameLeadershipChange(left: string, right: string) {
   return (
     leadershipChangeTokens(left) &&
     leadershipChangeTokens(right) &&
-    hasSharedNamedEntity(left, right)
+    hasSharedNamedEntities(left, right)
   );
 }
 

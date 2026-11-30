@@ -195,4 +195,12 @@ test("title grouping catches alternate headlines for one leadership reinstatemen
     ),
     null,
   );
+  assert.equal(
+    findMatchingStory(
+      "Nvidia Reinstates Sarah Chen as CFO Following Board Review",
+      candidates,
+      now,
+    ),
+    null,
+  );
 });
