@@ -76,6 +76,15 @@ export function StoryBoard({
 
   return (
     <div className="space-y-12">
+      <aside className="border-line rounded-lg border bg-[#f4f7f4] p-4 sm:p-5">
+        <h2 className="font-medium">Keep the final issue within 25 pages</h2>
+        <p className="text-muted mt-2 max-w-3xl text-sm leading-6">
+          Stories enter the private draft automatically. If its measured PDF is
+          over the limit, reject stories that do not belong in this issue. The
+          draft rebuilds after each decision; check its page count on the Draft
+          page before publishing.
+        </p>
+      </aside>
       {boardSections.map((section) => {
         const sectionStories = visibleStories.filter((story) =>
           section.id === "unassigned"

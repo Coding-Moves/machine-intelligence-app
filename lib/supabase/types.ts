@@ -383,6 +383,7 @@ export interface Database {
           tex_hash: string | null;
           pdf_path: string | null;
           pdf_tex_hash: string | null;
+          pdf_page_count: number | null;
           cover_path: string | null;
           in_this_issue: string[];
           editor_note: string | null;
@@ -403,6 +404,7 @@ export interface Database {
           tex_hash?: string | null;
           pdf_path?: string | null;
           pdf_tex_hash?: string | null;
+          pdf_page_count?: number | null;
           cover_path?: string | null;
           in_this_issue?: string[];
           editor_note?: string | null;
@@ -423,6 +425,7 @@ export interface Database {
           tex_hash?: string | null;
           pdf_path?: string | null;
           pdf_tex_hash?: string | null;
+          pdf_page_count?: number | null;
           cover_path?: string | null;
           in_this_issue?: string[];
           editor_note?: string | null;

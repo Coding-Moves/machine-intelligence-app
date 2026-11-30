@@ -113,9 +113,23 @@ jobs:
           work_in_root_file_dir: true
           args: -pdf -file-line-error -halt-on-error -interaction=nonstopmode
 
+      - name: Measure compiled PDF page count
+        id: pages
+        if: steps.prepare.outputs.ready == 'true' && steps.latex.outcome == 'success'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes poppler-utils
+          pages=$(pdfinfo magazine/build/edition.pdf | awk -F: '/^Pages:/ {gsub(/^[[:space:]]+/, "", $2); print $2}')
+          if [[ ! "$pages" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error title=PDF page count::Could not read the generated PDF page count."
+            exit 1
+          fi
+          echo "count=$pages" >> "$GITHUB_OUTPUT"
+          echo "Measured magazine PDF: $pages pages (publication maximum: 25)."
+
       - name: Upload the PDF to private draft storage
         id: upload
-        if: steps.prepare.outputs.ready == 'true' && steps.latex.outcome == 'success'
+        if: steps.prepare.outputs.ready == 'true' && steps.latex.outcome == 'success' && steps.pages.outcome == 'success'
         env:
           UPLOAD_URL: ${{ steps.prepare.outputs.upload_url }}
         run: |
@@ -129,6 +143,7 @@ jobs:
           EDITION_ID: ${{ steps.prepare.outputs.edition_id }}
           TEX_HASH: ${{ steps.prepare.outputs.tex_hash }}
           PDF_PATH: ${{ steps.prepare.outputs.pdf_path }}
+          PDF_PAGE_COUNT: ${{ steps.pages.outputs.count }}
           COMPILE_SUCCESS: ${{ steps.upload.outcome == 'success' }}
         run: |
           APP_URL="${APP_URL%/}"
@@ -139,6 +154,7 @@ jobs:
               texHash: process.env.TEX_HASH,
               success: process.env.COMPILE_SUCCESS === 'true',
               pdfPath: process.env.COMPILE_SUCCESS === 'true' ? process.env.PDF_PATH : undefined,
+              pdfPageCount: process.env.COMPILE_SUCCESS === 'true' ? Number(process.env.PDF_PAGE_COUNT) : undefined,
               error: process.env.COMPILE_SUCCESS === 'true' ? undefined : 'LaTeX compilation or PDF upload failed. See this workflow run for details.',
             };
             const response = await fetch(`${process.env.APP_URL.replace(/\/$/, '')}/api/compile/callback`, {

@@ -23,6 +23,7 @@ type EditionForReadiness = {
   pdf_path: string | null;
   tex_hash: string | null;
   pdf_tex_hash: string | null;
+  pdf_page_count: number | null;
   editor_note: string | null;
   editor_note_approved: boolean;
   layout: Json;
@@ -214,6 +215,7 @@ export async function getDraftPublishReadiness(
     pdfPath: edition.pdf_path,
     texHash: edition.tex_hash,
     pdfTexHash: edition.pdf_tex_hash,
+    pdfPageCount: edition.pdf_page_count,
     editorNote: edition.editor_note,
     editorNoteApproved: edition.editor_note_approved,
     planUsesGemini: planUsesGemini(edition.layout),

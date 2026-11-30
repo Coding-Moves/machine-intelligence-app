@@ -7,13 +7,25 @@ import type { Json } from "@/lib/supabase/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const callbackSchema = z.object({
-  editionId: z.string().uuid(),
-  success: z.boolean(),
-  texHash: z.string().regex(/^[a-f0-9]{64}$/),
-  pdfPath: z.string().max(300).optional(),
-  error: z.string().trim().max(1000).optional(),
-});
+const callbackSchema = z
+  .object({
+    editionId: z.string().uuid(),
+    success: z.boolean(),
+    texHash: z.string().regex(/^[a-f0-9]{64}$/),
+    pdfPath: z.string().max(300).optional(),
+    pdfPageCount: z.number().int().min(1).max(2_147_483_647).optional(),
+    error: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.success && value.pdfPageCount === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["pdfPageCount"],
+        message:
+          "A successful PDF compile must include its measured page count.",
+      });
+    }
+  });
 
 export async function POST(request: Request) {
   let secret: string;
@@ -102,6 +114,7 @@ export async function POST(request: Request) {
     .update({
       pdf_path: input.success ? expectedPdfPath : null,
       pdf_tex_hash: input.success ? input.texHash : null,
+      pdf_page_count: input.success ? input.pdfPageCount! : null,
     })
     .eq("id", input.editionId)
     .eq("status", "draft")
@@ -119,6 +132,7 @@ export async function POST(request: Request) {
     editionId: input.editionId,
     texHash: input.texHash,
     pdfPath: input.success ? expectedPdfPath : null,
+    pdfPageCount: input.success ? input.pdfPageCount : null,
     error: input.success ? null : (input.error ?? "LaTeX compilation failed."),
   } as unknown as Json;
   const { data: run, error: runError } = await admin
