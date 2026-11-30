@@ -2,6 +2,8 @@ name: LaTeX check
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "latex/**"
       - "lib/magazine/image-file.ts"
