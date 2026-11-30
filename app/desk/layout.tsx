@@ -61,6 +61,7 @@ export default async function DeskLayout({
               type="submit"
               variant="secondary"
               className="min-h-10 px-4 text-xs"
+              busyLabel="Signing out…"
             >
               {siteCopy.desk.signOut}
             </Button>

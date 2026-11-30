@@ -52,6 +52,7 @@ export function QuarantineBoard({ stories }: { stories: QuarantinedStory[] }) {
               type="submit"
               className="min-h-10 px-4 text-xs"
               variant="secondary"
+              busyLabel="Restoring story…"
             >
               {siteCopy.desk.restore}
             </Button>

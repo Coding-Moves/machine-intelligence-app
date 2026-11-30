@@ -124,7 +124,12 @@ export function PublicationEmailSettingsForm({
             template. Clear and save this if the approved details change.
           </span>
         </label>
-        <Button type="submit" disabled={pending || !databaseReady}>
+        <Button
+          type="submit"
+          disabled={pending || !databaseReady}
+          busy={pending}
+          busyLabel="Saving email settings…"
+        >
           {pending ? "Saving…" : "Save email settings"}
         </Button>
         {state.message ? (

@@ -128,6 +128,7 @@ export default async function ImagesPage() {
                         type="submit"
                         variant={image.approved ? "secondary" : "primary"}
                         className="min-h-10 px-4 text-xs"
+                        busyLabel="Updating illustration…"
                       >
                         {image.approved
                           ? "Exclude illustration"
