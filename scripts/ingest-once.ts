@@ -32,6 +32,7 @@ async function main() {
           newArticles: result.newArticles,
           newStories: result.newStories,
           enrichedStories: result.enrichedStories,
+          generatedImages: result.generatedImages,
           duplicateArticles: result.duplicateArticles,
           skippedShortItems: result.skippedShortItems,
           storiesQueuedForEnrichment: result.storiesQueuedForEnrichment,
