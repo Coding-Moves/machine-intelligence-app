@@ -34,6 +34,7 @@ export const siteCopy = {
       "Published editions will appear here after the editors have reviewed them.",
     coverageEyebrow: "A wide view, with local context",
     coverageTitle: "Four sections. One careful read.",
+    learnMore: "Learn how the newsroom works",
     howEyebrow: "From source to issue",
     howTitle: "How each issue is made",
     steps: [

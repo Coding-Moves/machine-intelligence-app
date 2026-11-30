@@ -4,6 +4,7 @@ import { siteCopy } from "@/content/site";
 import { getIssues } from "@/lib/data/issues";
 import { CoverArtwork } from "@/components/cover-artwork";
 import { Button } from "@/components/ui/button";
+import { IssueContentsPreview } from "@/components/issue-contents-preview";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Section } from "@/components/ui/section";
@@ -135,13 +136,7 @@ export default async function HomePage() {
               <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">
                 {siteCopy.home.contentsLabel}
               </h3>
-              <ul className="mt-4 divide-y divide-line border-y border-line">
-                {latest.inThisIssue.map((item) => (
-                  <li key={item} className="py-3 text-sm leading-6 text-ink">
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <IssueContentsPreview items={latest.inThisIssue} />
             </div>
           ) : sample ? (
             <div>
@@ -149,13 +144,7 @@ export default async function HomePage() {
               <h2 className="mt-4 font-serif text-3xl tracking-tight">
                 {sample.title}
               </h2>
-              <ul className="mt-4 divide-y divide-line border-y border-line">
-                {sample.inThisIssue.map((item) => (
-                  <li key={item} className="py-3 text-sm leading-6 text-ink">
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <IssueContentsPreview items={sample.inThisIssue} />
               <p className="mt-4 text-sm leading-6 text-muted">
                 {siteCopy.home.sampleNote}
               </p>
@@ -169,45 +158,60 @@ export default async function HomePage() {
         </div>
       </Section>
 
-      <Section variant="band">
-        <div className="grid gap-8 md:grid-cols-[0.75fr_1.25fr] md:items-end">
-          <div>
-            <Eyebrow tone="sun">{siteCopy.home.coverageEyebrow}</Eyebrow>
-            <h2 className="mt-4 max-w-sm text-4xl leading-tight tracking-tight">
-              {siteCopy.home.coverageTitle}
-            </h2>
+      <Section variant="band" className="py-8 sm:py-10">
+        <details className="group">
+          <summary className="focus-visible:outline-sun flex cursor-pointer list-none items-center justify-between gap-5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4">
+            <span>
+              <span className="text-sun block text-xs font-semibold tracking-[0.18em] uppercase">
+                {siteCopy.home.coverageEyebrow}
+              </span>
+              <span className="mt-2 block font-serif text-2xl leading-tight tracking-tight sm:text-3xl">
+                {siteCopy.home.coverageTitle}
+              </span>
+              <span className="mt-2 block text-sm text-white/80">
+                {siteCopy.home.learnMore}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-white/35 text-2xl transition-transform group-open:rotate-45 motion-reduce:transition-none"
+            >
+              +
+            </span>
+          </summary>
+          <div className="mt-7 border-t border-white/20 pt-6">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
+              {magazine.sections.map((section, index) => (
+                <div key={section.id}>
+                  <p className="text-sun font-serif text-2xl">0{index + 1}</p>
+                  <p className="mt-2 text-sm text-white/85">{section.label}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-8 grid gap-7 sm:grid-cols-3">
+              {siteCopy.home.steps.map((step) => (
+                <article
+                  key={step.number}
+                  className="border-t border-white/20 pt-5"
+                >
+                  <p className="text-sun font-serif text-2xl">{step.number}</p>
+                  <h3 className="mt-4 text-xl leading-tight text-white">
+                    {step.title}
+                  </h3>
+                  <p className="mt-3 text-sm leading-6 text-white/80">
+                    {step.text}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <Link
+              className="text-sun mt-7 inline-flex text-sm font-medium underline underline-offset-4 hover:text-white"
+              href="/how-its-made"
+            >
+              {siteCopy.nav.process}
+            </Link>
           </div>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-5 border-t border-white/20 pt-6 sm:grid-cols-4 md:border-t-0 md:pt-0">
-            {magazine.sections.map((section, index) => (
-              <div key={section.id}>
-                <p className="font-serif text-2xl text-sun">
-                  0{index + 1}
-                </p>
-                <p className="mt-2 text-sm text-white/85">{section.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      <Section>
-        <div className="grid gap-10 md:grid-cols-[0.7fr_1.3fr] md:gap-14">
-          <div>
-            <Eyebrow>{siteCopy.home.howEyebrow}</Eyebrow>
-            <h2 className="mt-4 max-w-sm text-4xl leading-tight tracking-tight">
-              {siteCopy.home.howTitle}
-            </h2>
-          </div>
-          <div className="grid gap-7 sm:grid-cols-3">
-            {siteCopy.home.steps.map((step) => (
-              <article key={step.number} className="border-t border-line pt-5">
-                <p className="font-serif text-2xl text-leaf">{step.number}</p>
-                <h3 className="mt-4 text-xl leading-tight">{step.title}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted">{step.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
+        </details>
       </Section>
 
       <Section variant="mist" className="border-t border-line">
