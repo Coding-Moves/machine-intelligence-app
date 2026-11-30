@@ -25,6 +25,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages, fetchRowsByIds } from "@/lib/supabase/batched-query";
 import type { Json } from "@/lib/supabase/types";
 import { MAX_ISSUE_COVERAGE_DAYS } from "@/lib/magazine/publication-readiness";
+import { magazineImageFileName } from "@/lib/magazine/image-file";
 
 const factsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
 const savedPlanSchema = z.object({
@@ -170,12 +171,9 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     throw new Error("Could not load approved illustrations.");
   const imagePathByStory = new Map<string, string>();
   for (const image of illustrations ?? []) {
-    if (
-      image.story_id &&
-      image.storage_path.toLowerCase().endsWith(".png") &&
-      !imagePathByStory.has(image.story_id)
-    ) {
-      imagePathByStory.set(image.story_id, `images/${image.story_id}.png`);
+    const fileName = magazineImageFileName(image.story_id, image.storage_path);
+    if (image.story_id && fileName && !imagePathByStory.has(image.story_id)) {
+      imagePathByStory.set(image.story_id, `images/${fileName}`);
     }
   }
 

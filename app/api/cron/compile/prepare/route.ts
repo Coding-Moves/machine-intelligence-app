@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages, fetchRowsByIds } from "@/lib/supabase/batched-query";
+import { magazineImageFileName } from "@/lib/magazine/image-file";
 import { getCronSecret } from "@/lib/env";
 import { hasValidCronBearer } from "@/lib/security/cron-auth";
 
@@ -120,7 +121,9 @@ export async function POST(request: Request) {
             .in("story_id", ids)
             .eq("license", "own")
             .eq("approved", true)
-            .like("storage_path", "%.png")
+            .or(
+              "storage_path.ilike.%.png,storage_path.ilike.%.jpg,storage_path.ilike.%.jpeg",
+            )
             .order("id", { ascending: true })
             .range(from, to),
         )
@@ -129,7 +132,11 @@ export async function POST(request: Request) {
       throw new Error("Could not find approved issue illustrations.");
     const issueImages = await Promise.all(
       (images ?? []).flatMap((image) => {
-        if (!image.story_id) return [];
+        const fileName = magazineImageFileName(
+          image.story_id,
+          image.storage_path,
+        );
+        if (!image.story_id || !fileName) return [];
         return [
           admin.storage
             .from("drafts")
@@ -140,7 +147,11 @@ export async function POST(request: Request) {
                   "Could not create a temporary illustration link.",
                 );
               }
-              return { storyId: image.story_id!, url: data.signedUrl };
+              return {
+                storyId: image.story_id!,
+                fileName,
+                url: data.signedUrl,
+              };
             }),
         ];
       }),
