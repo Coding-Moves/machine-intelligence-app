@@ -1,3 +1,7 @@
+export function createIllustrationClientConfig(apiKey: string) {
+  return { apiKey, apiVersion: "v1beta" };
+}
+
 export function createIllustrationRequest(story: {
   headline: string;
   summary: string;
