@@ -1,5 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  ReactNode,
+} from "react";
 
 type ButtonProps = {
   children: ReactNode;
@@ -8,12 +15,16 @@ type ButtonProps = {
   className?: string;
   title?: string;
   disabled?: boolean;
+  busy?: boolean;
+  busyLabel?: ReactNode;
+  target?: AnchorHTMLAttributes<HTMLAnchorElement>["target"];
+  rel?: AnchorHTMLAttributes<HTMLAnchorElement>["rel"];
   type?: ButtonHTMLAttributes<HTMLButtonElement>["type"];
   onClick?: ButtonHTMLAttributes<HTMLButtonElement>["onClick"];
 };
 
 const base =
-  "inline-flex min-h-11 items-center justify-center rounded-full border px-5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55";
+  "mi-button inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf disabled:cursor-not-allowed disabled:opacity-55";
 
 export function Button({
   children,
@@ -22,14 +33,31 @@ export function Button({
   className = "",
   title,
   disabled = false,
+  busy = false,
+  busyLabel,
+  target,
+  rel,
   type = "button",
   onClick,
 }: ButtonProps) {
+  const { pending } = useFormStatus();
+  const isBusy = busy || pending;
+  const isDisabled = disabled || isBusy;
   const style =
     variant === "primary"
-      ? "border-leaf bg-leaf text-white hover:border-leaf-dark hover:bg-leaf-dark focus-visible:outline-leaf"
-      : "border-line bg-paper text-ink hover:border-leaf hover:text-leaf-dark focus-visible:outline-leaf";
+      ? "mi-button-primary border-leaf bg-leaf text-white hover:border-leaf-dark hover:bg-leaf-dark"
+      : "mi-button-secondary border-line bg-paper text-ink hover:border-leaf hover:text-leaf-dark";
   const classes = base + " " + style + " " + className;
+  const content = (
+    <>
+      {isBusy ? (
+        <span className="mi-button-spinner" aria-hidden="true" />
+      ) : null}
+      <span aria-live={isBusy ? "polite" : undefined}>
+        {isBusy ? (busyLabel ?? children) : children}
+      </span>
+    </>
+  );
 
   if (href) {
     return (
@@ -37,10 +65,13 @@ export function Button({
         className={classes}
         href={href}
         title={title}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : undefined}
+        aria-disabled={isDisabled || undefined}
+        aria-busy={isBusy || undefined}
+        tabIndex={isDisabled ? -1 : undefined}
+        target={target}
+        rel={rel}
       >
-        {children}
+        {content}
       </Link>
     );
   }
@@ -48,12 +79,13 @@ export function Button({
   return (
     <button
       className={classes}
-      disabled={disabled}
+      disabled={isDisabled}
+      aria-busy={isBusy || undefined}
       onClick={onClick}
       title={title}
       type={type}
     >
-      {children}
+      {content}
     </button>
   );
 }

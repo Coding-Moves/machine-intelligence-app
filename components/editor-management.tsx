@@ -61,7 +61,12 @@ export function AddEditorForm() {
         />
       </label>
       <div className="flex items-end">
-        <Button type="submit" disabled={pending}>
+        <Button
+          type="submit"
+          disabled={pending}
+          busy={pending}
+          busyLabel={siteCopy.desk.savingEditor}
+        >
           {pending ? siteCopy.desk.savingEditor : siteCopy.desk.addEditor}
         </Button>
       </div>
@@ -94,6 +99,8 @@ export function RemoveEditorForm({
           title={disabled ? siteCopy.desk.editorSelfRemove : undefined}
           type="submit"
           variant="secondary"
+          busy={pending}
+          busyLabel="Removing editor…"
         >
           {siteCopy.desk.removeEditor}
         </Button>

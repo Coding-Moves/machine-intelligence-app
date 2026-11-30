@@ -61,6 +61,61 @@ h4 {
   color: var(--ink);
 }
 
+.mi-button {
+  --button-edge: var(--leaf-dark);
+  transform: translateY(0);
+  box-shadow: 0 3px 0 var(--button-edge);
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.mi-button-primary {
+  --button-edge: #245b47;
+}
+
+.mi-button-secondary {
+  --button-edge: #c9d3ca;
+}
+
+.mi-button:not(:disabled):not([aria-disabled="true"]):hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 0 var(--button-edge),
+    0 8px 16px rgb(24 53 46 / 12%);
+}
+
+.mi-button:not(:disabled):not([aria-disabled="true"]):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--button-edge);
+}
+
+.mi-button:disabled,
+.mi-button[aria-disabled="true"] {
+  pointer-events: none;
+  transform: none;
+  box-shadow: none;
+}
+
+.mi-button-spinner {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mi-button-spin 650ms linear infinite;
+}
+
+@keyframes mi-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -69,5 +124,21 @@ h4 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .mi-button,
+  .mi-button:not(:disabled):not([aria-disabled="true"]):hover,
+  .mi-button:not(:disabled):not([aria-disabled="true"]):active {
+    transform: none;
+  }
+
+  .mi-button:not(:disabled):not([aria-disabled="true"]):hover {
+    box-shadow:
+      0 4px 0 var(--button-edge),
+      0 8px 16px rgb(24 53 46 / 12%);
+  }
+
+  .mi-button:not(:disabled):not([aria-disabled="true"]):active {
+    box-shadow: 0 1px 0 var(--button-edge);
   }
 }

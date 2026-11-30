@@ -17,6 +17,7 @@ export function DraftIssueEditor({
   editionId,
   publishNotBefore,
   publishReadiness,
+  pdfExists,
   pdfUrl,
   pdfDownloadUrl,
   texUrl,
@@ -31,6 +32,7 @@ export function DraftIssueEditor({
   editionId: string;
   publishNotBefore: string;
   publishReadiness: PublishReadiness;
+  pdfExists: boolean;
   pdfUrl: string | null;
   pdfDownloadUrl: string | null;
   texUrl: string | null;
@@ -57,7 +59,9 @@ export function DraftIssueEditor({
             </p>
           </div>
           <form action={rebuildDraftAction}>
-            <Button type="submit">Rebuild magazine</Button>
+            <Button type="submit" busyLabel="Rebuilding magazine…">
+              Rebuild magazine
+            </Button>
           </form>
         </div>
         <div className="text-muted mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
@@ -127,21 +131,33 @@ export function DraftIssueEditor({
               The PDF is compiled from the current TeX source after scheduled
               ingestion and whenever an editor changes this draft.
             </p>
+            <p className="mt-3 inline-flex rounded-full border border-[#d5e4d8] bg-[#eef5ef] px-3 py-1 text-xs font-medium text-[#245b45]">
+              Private draft · not published
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <form action={compileDraftAction}>
               <input type="hidden" name="editionId" value={editionId} />
-              <Button type="submit" variant="secondary">
+              <Button
+                type="submit"
+                variant="secondary"
+                busyLabel="Requesting PDF build…"
+              >
                 Build PDF preview
               </Button>
             </form>
-            {pdfDownloadUrl ? (
-              <a
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#28735a] px-5 text-sm font-medium text-white hover:bg-[#205b47]"
-                href={pdfDownloadUrl}
+            {pdfUrl ? (
+              <Button
+                href={pdfUrl}
+                rel="noreferrer"
+                target="_blank"
+                variant="secondary"
               >
-                Download PDF
-              </a>
+                Open PDF preview
+              </Button>
+            ) : null}
+            {pdfDownloadUrl ? (
+              <Button href={pdfDownloadUrl}>Download PDF</Button>
             ) : null}
           </div>
         </div>
@@ -152,10 +168,18 @@ export function DraftIssueEditor({
             title="Latest magazine PDF preview"
           />
         ) : (
-          <p className="text-muted mt-5 rounded bg-[#f5f6f2] p-5 text-sm leading-6">
-            The PDF for the latest TeX source is being built. It will appear
-            here when the LaTeX workflow finishes. You can still download the
-            editable TeX source above.
+          <p
+            role={pdfExists ? "alert" : "status"}
+            className={
+              "mt-5 rounded p-5 text-sm leading-6 " +
+              (pdfExists
+                ? "border border-[#edcfaa] bg-[#fff7e9] text-[#704719]"
+                : "text-muted bg-[#f5f6f2]")
+            }
+          >
+            {pdfExists
+              ? "A PDF is saved for this draft, but a fresh preview link could not be created. Refresh the page; if it continues, ask an admin to check draft storage access."
+              : "The PDF for the latest TeX source is being built. It will appear here when the LaTeX workflow finishes. You can still download the editable TeX source above."}
           </p>
         )}
       </section>
@@ -309,7 +333,9 @@ export function DraftIssueEditor({
           </div>
         </div>
         <div className="mt-5">
-          <Button type="submit">Save template settings</Button>
+          <Button type="submit" busyLabel="Saving template…">
+            Save template settings
+          </Button>
         </div>
       </form>
 
@@ -345,7 +371,9 @@ export function DraftIssueEditor({
           <span>I have read this note and approve it for the issue draft.</span>
         </label>
         <div className="mt-5 flex flex-wrap items-center gap-4">
-          <Button type="submit">Save editor’s note</Button>
+          <Button type="submit" busyLabel="Saving editor’s note…">
+            Save editor’s note
+          </Button>
           <span className="text-muted text-xs">
             Current state:{" "}
             {editorNoteReviewed ? "reviewed" : "needs editor review"}
@@ -396,7 +424,11 @@ export function DraftIssueEditor({
         )}
         <form action={publishDraftAction} className="mt-6">
           <input type="hidden" name="editionId" value={editionId} />
-          <Button type="submit" disabled={!publishReadiness.canPublish}>
+          <Button
+            type="submit"
+            disabled={!publishReadiness.canPublish}
+            busyLabel="Publishing issue…"
+          >
             Publish issue
           </Button>
           {!publishReadiness.canPublish ? (

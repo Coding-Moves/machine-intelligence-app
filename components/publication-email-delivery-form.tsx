@@ -77,7 +77,13 @@ export function PublicationEmailDeliveryForm({
           </span>
         </label>
       ) : null}
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button
+        type="submit"
+        variant="secondary"
+        disabled={pending}
+        busy={pending}
+        busyLabel="Sending issue email…"
+      >
         {pending
           ? "Sending…"
           : status === "unknown"

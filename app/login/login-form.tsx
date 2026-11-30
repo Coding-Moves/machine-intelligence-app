@@ -46,7 +46,12 @@ export function LoginForm() {
         type="password"
       />
       <div className="mt-5">
-        <Button type="submit" disabled={pending}>
+        <Button
+          type="submit"
+          disabled={pending}
+          busy={pending}
+          busyLabel={siteCopy.login.signingIn}
+        >
           {pending ? siteCopy.login.signingIn : siteCopy.login.submit}
         </Button>
       </div>

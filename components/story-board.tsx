@@ -284,6 +284,7 @@ export function StoryBoard({
                           type="submit"
                           variant="secondary"
                           className="min-h-10 px-4 text-xs"
+                          busyLabel="Saving decision…"
                         >
                           {siteCopy.desk.reject}
                         </Button>
@@ -340,7 +341,11 @@ export function StoryBoard({
                           ))}
                         </select>
                       </label>
-                      <Button type="submit" className="w-fit">
+                      <Button
+                        type="submit"
+                        className="w-fit"
+                        busyLabel="Saving story…"
+                      >
                         Save story
                       </Button>
                     </form>
