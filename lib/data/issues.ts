@@ -63,11 +63,19 @@ export async function getIssues(): Promise<Issue[]> {
       signal: AbortSignal.timeout(5000),
     });
 
-    if (!response.ok) return [mockIssue];
+    if (!response.ok) {
+      console.error("Could not load published editions from Supabase.", {
+        status: response.status,
+      });
+      return [mockIssue];
+    }
     const rows = (await response.json()) as EditionRow[];
     if (!rows.length) return [mockIssue];
     return rows.map((row) => toIssue(row, projectUrl));
-  } catch {
+  } catch (error) {
+    console.error("Published edition lookup failed.", {
+      reason: error instanceof Error ? error.name : "unknown",
+    });
     return [mockIssue];
   }
 }
