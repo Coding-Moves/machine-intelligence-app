@@ -148,6 +148,7 @@ export default async function DraftPage() {
               ).toISOString()
             }
             publishReadiness={publishReadiness}
+            pdfExists={Boolean(edition.pdf_path)}
             pdfUrl={pdfUrl}
             pdfDownloadUrl={pdfDownloadUrl}
             texUrl={texUrl}
