@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import { getServerEnv } from "@/lib/env";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { decodeGeminiIllustration } from "@/lib/ingest/illustration-image";
 import {
   createIllustrationClientConfig,
   createIllustrationRequest,
@@ -11,8 +12,6 @@ import {
 
 const IMAGE_MODEL = "gemini-nano-banana-2.1";
 const MAX_ILLUSTRATIONS_PER_RUN = 2;
-const MAX_IMAGE_BYTES = 8_000_000;
-const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
@@ -31,24 +30,13 @@ async function createIllustration(
     model: IMAGE_MODEL,
     ...createIllustrationRequest(story),
   });
-  const image = interaction.output_image;
-  if (!image?.data || image.mime_type !== "image/png") {
-    throw new Error("Gemini did not return a PNG illustration.");
-  }
-  const bytes = Buffer.from(image.data, "base64");
-  if (
-    bytes.length < 32 ||
-    bytes.length > MAX_IMAGE_BYTES ||
-    !bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
-  ) {
-    throw new Error("Gemini returned an invalid or oversized image.");
-  }
+  const bytes = decodeGeminiIllustration(interaction.output_image);
 
-  const storagePath = `${story.id}/${randomUUID()}.png`;
+  const storagePath = `${story.id}/${randomUUID()}.jpg`;
   const { error: uploadError } = await admin.storage
     .from("drafts")
     .upload(storagePath, bytes, {
-      contentType: "image/png",
+      contentType: "image/jpeg",
       cacheControl: "31536000",
       upsert: false,
     });
