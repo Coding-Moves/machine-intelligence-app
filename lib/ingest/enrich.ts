@@ -7,7 +7,7 @@ import { calculateFinalScore, unsupportedNumbers } from "@/lib/ingest/scoring";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 
-const MAX_STORIES_PER_RUN = 20;
+const MAX_STORIES_PER_RUN = 50;
 const MAX_ARTICLE_CHARS_FOR_AI = 10_000;
 
 const generatedStorySchema = z.object({
