@@ -22,6 +22,39 @@ const STOP_WORDS = new Set([
   "with",
 ]);
 
+const COMMON_TITLE_WORDS = new Set([
+  "about",
+  "after",
+  "against",
+  "amid",
+  "and",
+  "as",
+  "board",
+  "brief",
+  "ceo",
+  "chief",
+  "consultation",
+  "executive",
+  "following",
+  "government",
+  "high",
+  "industry",
+  "leadership",
+  "meets",
+  "ongoing",
+  "president",
+  "reinstates",
+  "reinstated",
+  "reinstatement",
+  "resignation",
+  "review",
+  "return",
+  "scrutiny",
+  "stocks",
+  "the",
+  "retreat",
+]);
+
 export interface ClusterCandidate {
   id: string;
   headline: string;
@@ -67,6 +100,39 @@ function titleSimilarity(left: string, right: string) {
   return union === 0 ? 0 : intersection / union;
 }
 
+function leadershipChangeTokens(title: string) {
+  const tokens = titleTokens(title);
+  const leadership = tokens.some((token) =>
+    ["ceo", "chief", "executive", "leadership", "president"].includes(
+      token,
+    ),
+  );
+  // Only use a specific reinstatement event marker here. Generic terms such
+  // as "return" also appear in follow-up market stories about the same event.
+  const change = tokens.some((token) => /^reinstat/.test(token));
+  return leadership && change;
+}
+
+function hasSharedNamedEntity(left: string, right: string) {
+  const namedWords = (title: string) =>
+    new Set(
+      (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
+        .map((word) => word.toLocaleLowerCase("en"))
+        .filter((word) => !COMMON_TITLE_WORDS.has(word)),
+    );
+  const leftNames = namedWords(left);
+  const rightNames = namedWords(right);
+  return [...leftNames].some((name) => rightNames.has(name));
+}
+
+function sameLeadershipChange(left: string, right: string) {
+  return (
+    leadershipChangeTokens(left) &&
+    leadershipChangeTokens(right) &&
+    hasSharedNamedEntity(left, right)
+  );
+}
+
 export function findMatchingStory(
   title: string,
   candidates: ClusterCandidate[],
@@ -81,6 +147,7 @@ export function findMatchingStory(
     if (candidate.status === "published") continue;
     if (new Date(candidate.first_seen_at).getTime() < cutoff) continue;
     if (candidate.title_fingerprint === fingerprint) return candidate;
+    if (sameLeadershipChange(title, candidate.headline)) return candidate;
 
     const score = titleSimilarity(title, candidate.headline);
     if (score > 0.84 && score > bestScore) {
