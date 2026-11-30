@@ -116,12 +116,15 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
   assert.match(tex, /Machine Intelligence/);
   assert.match(tex, /Academic supervision/);
   assert.match(tex, /Dr\. Example/);
+  assert.match(tex, /\\section\*\{In This Issue\}/);
+  assert.match(tex, new RegExp(`\\\\hyperref\\[story-${storyId}\\]`));
+  assert.match(tex, new RegExp(`\\\\label\\{story-${storyId}\\}`));
   assert.match(
     tex,
     new RegExp(`\\\\includegraphics\\[[^\\]]+\\]\\{images/${storyId}\\.png\\}`),
   );
   assert.doesNotMatch(tex, /secret\.tex/);
-  assert.match(tex, /STORIES BEYOND SECTION TARGET/);
+  assert.doesNotMatch(tex, /STORIES BEYOND SECTION TARGET/);
   assert.doesNotMatch(tex, /APPROVED STORIES/);
   assert.match(tex, /A second eligible story/);
   assert.match(tex, /\\small This story is rendered as a brief/);
@@ -132,5 +135,77 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
     await writeFile("latex/generated-render-smoke.tex", tex, "utf8");
     await mkdir("latex/images", { recursive: true });
     await writeFile(`latex/images/${storyId}.png`, createSmokePng());
+  }
+});
+
+test("large issue contents remain a separate, linked list", async () => {
+  const sections = [
+    { id: "pakistan", label: "Pakistan", slots: 3 },
+    { id: "global", label: "Global", slots: 3 },
+    { id: "research", label: "Research", slots: 3 },
+    { id: "industry", label: "Industry", slots: 3 },
+  ];
+  const counts = new Map(sections.map((section) => [section.id, 0]));
+  const stories = Array.from({ length: 50 }, (_, index) => {
+    const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
+    const section = sections[index % sections.length].id;
+    return {
+      id,
+      headline: `AI research story ${index + 1} explains a new computing result`,
+      summary:
+        "Researchers describe a computing method, report its limits, and explain how the result changes an existing technical approach.",
+      section,
+      finalScore: 10 - (index % 10),
+      keyFacts: [],
+      sources: [
+        {
+          name: "Example Source",
+          url: "https://example.test/research",
+          publishedAt: null,
+        },
+      ],
+    };
+  });
+  const tex = await renderMagazineTex({
+    title: "Fifty story issue",
+    template: {
+      publicationName: "Machine Intelligence",
+      coverSubtitle: "AI and computing",
+      coverTagline: "Research and reporting",
+      backCoverNote: "A student publication.",
+      supervisorName: "Dr. Example",
+      supervisorTitle: "Head of Department",
+      editors: ["Student Editor"],
+      theme: "ocean",
+      sections,
+    },
+    plan: {
+      items: stories.map((story) => {
+        const order = (counts.get(story.section) ?? 0) + 1;
+        counts.set(story.section, order);
+        return {
+          storyId: story.id,
+          section: story.section,
+          order,
+          presentation: order === 1 ? "feature" : "brief",
+        };
+      }),
+      editorNote: "",
+      provider: "fallback",
+      warning: null,
+    },
+    stories,
+    editorNote: "A draft note for editors to review.",
+    editorNoteApproved: false,
+  });
+
+  assert.equal((tex.match(/\\item \\hyperref\[story-/g) ?? []).length, 50);
+  assert.equal((tex.match(/\\label\{story-/g) ?? []).length, 50);
+  assert.match(tex, /\\begin\{multicols\}\{2\}/);
+  assert.doesNotMatch(tex, /STORIES BEYOND SECTION TARGET/);
+
+  if (process.env.WRITE_LATEX_SMOKE === "1") {
+    await writeFile("latex/generated-render-smoke.tex", tex, "utf8");
+    await mkdir("latex/images", { recursive: true });
   }
 });

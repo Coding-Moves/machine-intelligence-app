@@ -37,15 +37,8 @@ function safeHref(raw: string) {
   }
 }
 
-function renderCover(
-  template: MagazineTemplate,
-  issueTitle: string,
-  inThisIssue: string[],
-) {
+function renderCover(template: MagazineTemplate, issueTitle: string) {
   const color = themeColors[template.theme];
-  const issueList = inThisIssue.length
-    ? `\\begin{itemize}\n${inThisIssue.map((headline) => `\\item ${escapeTex(headline)}`).join("\n")}\n\\end{itemize}`
-    : "\\emph{Stories that pass the automatic source and scope checks will appear here.}";
 
   return [
     "\\thispagestyle{empty}",
@@ -61,14 +54,47 @@ function renderCover(
     `{\\color[HTML]{${color.muted}}\\large\\itshape ${escapeTex(template.coverTagline)}\\par}`,
     "\\vspace{1cm}",
     `{\\color[HTML]{${color.ink}}\\Large ${escapeTex(issueTitle)}\\par}`,
-    "\\vspace{0.8cm}",
-    `\\colorbox[HTML]{FFFFFF}{\\begin{minipage}{0.82\\linewidth}\\vspace{0.3cm}{\\color[HTML]{${color.accent}}\\large\\bfseries IN THIS ISSUE}\\par\\vspace{0.15cm}${issueList}\\vspace{0.15cm}\\end{minipage}}`,
     "\\vfill",
     `\\textbf{Student editors:} ${template.editors.map(escapeTex).join(" \\textbar\\ ")}\\par`,
-    "\\vspace{1.2cm}",
+    "\\vspace{0.8cm}",
     "\\end{center}",
     "\\clearpage",
     "\\nopagecolor",
+  ].join("\n");
+}
+
+function renderContents(
+  plan: IssuePlan,
+  stories: RenderStory[],
+  sections: MagazineTemplate["sections"],
+) {
+  const headlineById = new Map(stories.map((story) => [story.id, story.headline]));
+  const orderedItems = sortPlanItems(plan.items, sections);
+  const contents = sections
+    .map((section) => {
+      const items = orderedItems.filter((item) => item.section === section.id);
+      if (!items.length) return "";
+      const entries = items
+        .map((item) => {
+          const headline = headlineById.get(item.storyId);
+          if (!headline) return "";
+          return `\\item \\hyperref[story-${item.storyId}]{${escapeTex(headline)}}`;
+        })
+        .filter(Boolean)
+        .join("\n");
+      return `\\subsection*{${escapeTex(section.label)}}\\begin{itemize}\n${entries}\n\\end{itemize}`;
+    })
+    .filter(Boolean)
+    .join("\n");
+
+  return [
+    "\\clearpage",
+    "\\section*{In This Issue}",
+    "\\begin{multicols}{2}",
+    "\\raggedcolumns",
+    contents,
+    "\\end{multicols}",
+    "\\clearpage",
   ].join("\n");
 }
 
@@ -168,6 +194,7 @@ function renderStory(story: RenderStory, presentation: string) {
     ? `\\begin{center}\\includegraphics[width=0.85\\linewidth,height=${presentation === "feature" ? "5.2cm" : "3.2cm"},keepaspectratio]{${imagePath}}\\par\\footnotesize AI-generated editorial illustration\\end{center}`
     : "";
   return [
+    `\\phantomsection\\label{story-${story.id}}`,
     `\\subsection*{${titleSize} ${escapeTex(story.headline)}}`,
     image,
     `${style}${summary}`,
@@ -194,24 +221,13 @@ export async function renderMagazineTex(input: {
     "utf8",
   );
   const storyById = new Map(input.stories.map((story) => [story.id, story]));
-  const headlineById = new Map(
-    input.stories.map((story) => [story.id, story.headline]),
-  );
-  const orderedIds = sortPlanItems(
-    input.plan.items,
-    input.template.sections,
-  ).map((item) => item.storyId);
-  const inThisIssue = orderedIds
-    .map((id) => headlineById.get(id))
-    .filter((value): value is string => Boolean(value));
   const sections = input.template.sections
     .map((section) => {
       const items = input.plan.items
         .filter((item) => item.section === section.id)
         .sort((left, right) => left.order - right.order);
       if (!items.length) return "";
-      const overLimit = items.length > section.slots;
-      const label = `${escapeTex(section.label)}${overLimit ? " -- STORIES BEYOND SECTION TARGET" : ""}`;
+      const label = escapeTex(section.label);
       const renderedItems = items
         .map((item) => {
           const story = storyById.get(item.storyId);
@@ -226,12 +242,13 @@ export async function renderMagazineTex(input: {
   const colors = themeColors[input.template.theme];
   const document = [
     `\\hypersetup{pdftitle={${escapeTex(input.title)}},pdfauthor={${escapeTex(input.template.supervisorName)}}}`,
-    renderCover(input.template, input.title, inThisIssue),
+    renderCover(input.template, input.title),
     renderEditorNote(
       input.editorNote,
       input.editorNoteApproved,
       input.template,
     ),
+    renderContents(input.plan, input.stories, input.template.sections),
     sections ||
       "\\emph{No stories have passed the automatic checks for this issue yet.}",
     renderBackCover(input.title, input.template, input.template.theme),
