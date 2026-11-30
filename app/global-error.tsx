@@ -33,6 +33,40 @@ export default function GlobalError({
           fontFamily: "system-ui, sans-serif",
         }}
       >
+        <style>{`
+          .mi-global-error-button {
+            box-shadow: 0 3px 0 #245b47;
+            transition:
+              transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              box-shadow 150ms ease;
+          }
+          .mi-global-error-button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 0 #245b47, 0 8px 16px rgb(24 53 46 / 12%);
+          }
+          .mi-global-error-button:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #245b47;
+          }
+          .mi-global-error-button:focus-visible {
+            outline: 3px solid #f2c46e;
+            outline-offset: 3px;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .mi-global-error-button,
+            .mi-global-error-button:hover,
+            .mi-global-error-button:active {
+              transform: none;
+              transition-duration: 0.01ms;
+            }
+            .mi-global-error-button:hover:not(:disabled) {
+              box-shadow: 0 4px 0 #245b47, 0 8px 16px rgb(24 53 46 / 12%);
+            }
+            .mi-global-error-button:active:not(:disabled) {
+              box-shadow: 0 1px 0 #245b47;
+            }
+          }
+        `}</style>
         <main
           role="alert"
           style={{
@@ -70,6 +104,7 @@ export default function GlobalError({
             }}
           >
             <button
+              className="mi-global-error-button"
               style={{
                 minHeight: "44px",
                 border: 0,
