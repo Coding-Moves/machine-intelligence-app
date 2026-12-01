@@ -1,5 +1,6 @@
 export const MINIMUM_ISSUE_AGE_DAYS = 7;
 export const MAX_ISSUE_COVERAGE_DAYS = 30;
+export const MAX_PUBLISHED_ISSUE_PAGES = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type StoryReview = {
@@ -14,6 +15,8 @@ export type PublishReadiness = {
   canPublish: boolean;
   daysRemaining: number;
   storyCount: number;
+  pdfPageCount: number | null;
+  pageLimit: number;
   blockers: string[];
 };
 
@@ -24,6 +27,7 @@ export function evaluatePublishReadiness(input: {
   pdfPath: string | null;
   texHash: string | null;
   pdfTexHash: string | null;
+  pdfPageCount: number | null;
   editorNote: string | null;
   editorNoteApproved: boolean;
   planUsesGemini: boolean;
@@ -111,19 +115,40 @@ export function evaluatePublishReadiness(input: {
   if (!input.editorNote?.trim() || !input.editorNoteApproved) {
     blockers.push("Read and approve the editor’s note.");
   }
-  if (
-    !input.pdfPath ||
-    !input.texHash ||
-    input.pdfTexHash !== input.texHash ||
-    input.pdfPath !== `${input.editionId}/${input.texHash}.pdf`
-  ) {
-    blockers.push("Compile the latest draft PDF before publishing.");
+  const hasCurrentPdf = Boolean(
+    input.pdfPath &&
+    input.texHash &&
+    input.pdfTexHash === input.texHash &&
+    input.pdfPath === `${input.editionId}/${input.texHash}.pdf`,
+  );
+  const pdfPageCount =
+    hasCurrentPdf &&
+    typeof input.pdfPageCount === "number" &&
+    Number.isSafeInteger(input.pdfPageCount) &&
+    input.pdfPageCount > 0
+      ? input.pdfPageCount
+      : null;
+
+  if (!hasCurrentPdf) {
+    blockers.push(
+      "Compile the latest draft PDF to verify its page count before publishing.",
+    );
+  } else if (pdfPageCount === null) {
+    blockers.push(
+      "Rebuild the latest PDF so its page count can be checked against the 25-page limit.",
+    );
+  } else if (pdfPageCount > MAX_PUBLISHED_ISSUE_PAGES) {
+    blockers.push(
+      `The current PDF has ${pdfPageCount} pages; a published issue can have at most ${MAX_PUBLISHED_ISSUE_PAGES}. Reject stories that do not fit, rebuild the magazine, and compile it again.`,
+    );
   }
 
   return {
     canPublish: blockers.length === 0,
     daysRemaining,
     storyCount: selectedIds.size,
+    pdfPageCount,
+    pageLimit: MAX_PUBLISHED_ISSUE_PAGES,
     blockers,
   };
 }

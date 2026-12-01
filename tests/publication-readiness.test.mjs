@@ -15,6 +15,7 @@ function readyInput(overrides = {}) {
     pdfPath: `${editionId}/${texHash}.pdf`,
     texHash,
     pdfTexHash: texHash,
+    pdfPageCount: 12,
     editorNote:
       "This reviewed note is long enough to satisfy the editorial minimum.",
     editorNoteApproved: true,
@@ -85,6 +86,37 @@ test("cleared draft hashes keep an old uploaded PDF from satisfying readiness", 
   assert.equal(readiness.canPublish, false);
   assert.ok(
     readiness.blockers.some((blocker) => blocker.includes("latest draft PDF")),
+  );
+});
+
+test("a 25-page PDF can publish, but a 26-page PDF cannot", () => {
+  const withinLimit = evaluatePublishReadiness(
+    readyInput({ pdfPageCount: 25 }),
+  );
+  assert.equal(withinLimit.canPublish, true);
+  assert.equal(withinLimit.pdfPageCount, 25);
+  assert.equal(withinLimit.pageLimit, 25);
+
+  const overLimit = evaluatePublishReadiness(readyInput({ pdfPageCount: 26 }));
+  assert.equal(overLimit.canPublish, false);
+  assert.ok(
+    overLimit.blockers.some((blocker) =>
+      blocker.includes("published issue can have at most 25"),
+    ),
+  );
+});
+
+test("a current PDF without a measured page count cannot publish", () => {
+  const readiness = evaluatePublishReadiness(
+    readyInput({ pdfPageCount: null }),
+  );
+
+  assert.equal(readiness.canPublish, false);
+  assert.equal(readiness.pdfPageCount, null);
+  assert.ok(
+    readiness.blockers.some((blocker) =>
+      blocker.includes("page count can be checked against the 25-page limit"),
+    ),
   );
 });
 

@@ -58,7 +58,8 @@ Dashboard always shows: latest draft PDF + story cards + quarantine
 ```
 
 Eligible stories flow into the draft automatically. Rejecting a story or editing an included story
-re-runs the layout and PDF build; there is no per-story approval action.
+re-runs the layout and PDF build; there is no per-story approval action. A compiled draft may exceed
+25 pages for review, but publication is blocked until its measured PDF is no longer than 25 pages.
 
 ---
 

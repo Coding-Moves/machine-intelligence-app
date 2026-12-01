@@ -134,6 +134,23 @@ export function DraftIssueEditor({
             <p className="mt-3 inline-flex rounded-full border border-[#d5e4d8] bg-[#eef5ef] px-3 py-1 text-xs font-medium text-[#245b45]">
               Private draft · not published
             </p>
+            <p className="text-muted mt-3 text-sm" aria-live="polite">
+              Latest PDF length:{" "}
+              {publishReadiness.pdfPageCount === null
+                ? `not measured yet · ${publishReadiness.pageLimit} pages maximum for publication`
+                : `${publishReadiness.pdfPageCount} of ${publishReadiness.pageLimit} pages maximum`}
+            </p>
+            {publishReadiness.pdfPageCount !== null &&
+            publishReadiness.pdfPageCount > publishReadiness.pageLimit ? (
+              <p
+                role="status"
+                className="mt-3 max-w-2xl rounded border border-[#edcfaa] bg-[#fff7e9] px-3 py-2 text-sm leading-6 text-[#704719]"
+              >
+                This draft stays available to review, but it cannot be published
+                at this length. In Stories, reject items that do not fit, then
+                rebuild and recompile the issue.
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <form action={compileDraftAction}>
@@ -387,10 +404,11 @@ export function DraftIssueEditor({
             Publish checklist
           </h2>
           <p className="text-muted mt-2 max-w-2xl text-sm leading-6">
-            Publishing stays locked for the first seven days. Gemini must finish
-            the automatic checks and layout, every eligible story must be
-            included, the trusted feeds must pass, the editor’s note must be
-            reviewed, and the latest PDF must be ready.
+            Publishing stays locked for the first seven days and the final PDF
+            must be no longer than {publishReadiness.pageLimit} pages. Gemini
+            must finish the automatic checks and layout, every eligible story
+            must be included, the trusted feeds must pass, the editor’s note
+            must be reviewed, and the latest PDF must be ready.
           </p>
           <p className="text-muted mt-2 text-xs">
             Earliest publication{" "}

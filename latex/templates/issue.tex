@@ -1,5 +1,5 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[a4paper,margin=1.7cm,headheight=20pt]{geometry}
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm,headheight=22pt,footskip=24pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -14,6 +14,7 @@
 \usepackage{booktabs}
 \usepackage{microtype}
 \usepackage{graphicx}
+\usepackage{needspace}
 {{COLORS}}
 \hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
 \pagestyle{fancy}
@@ -25,7 +26,10 @@
 \renewcommand{\headrule}{\hbox to\headwidth{\color{accent}\leaders\hrule height \headrulewidth\hfill}}
 \titleformat{\section}{\Large\bfseries\color{accent}}{}{0pt}{}
 \titleformat{\subsection}{\large\bfseries\color{ink}}{}{0pt}{}
-\setlist{nosep,leftmargin=1.3em}
+\setlength{\parskip}{0.45\baselineskip}
+\setlength{\emergencystretch}{2em}
+\linespread{1.08}
+\setlist{leftmargin=1.3em,itemsep=2pt,topsep=4pt,parsep=0pt}
 \begin{document}
 {{DOCUMENT}}
 \end{document}
