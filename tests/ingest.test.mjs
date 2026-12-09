@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  countSuccessfulSources,
+  summarizeIngestOutcome,
+} from "../lib/ingest/outcome.ts";
+import {
   filterArticlesToIssueWindow,
   isAllowedSourceUrl,
   normalizeArticleUrl,
@@ -18,6 +22,55 @@ const source = {
   kind: "news",
   fetch_full_text: false,
 };
+
+test("successful-source count uses source IDs even when names repeat", () => {
+  assert.equal(
+    countSuccessfulSources(
+      [
+        { id: "source-1", name: "Research feed" },
+        { id: "source-2", name: "Research feed" },
+      ],
+      new Set(["source-2"]),
+    ),
+    1,
+  );
+});
+
+test("a partial source failure is visible but does not fail successful ingest", () => {
+  assert.deepEqual(
+    summarizeIngestOutcome({
+      sourcesProcessed: 3,
+      sourceErrorCount: 1,
+      draftNeedsRebuild: false,
+      draftBuilt: false,
+    }),
+    { ok: true, partial: true },
+  );
+});
+
+test("ingest fails when every source is unavailable", () => {
+  assert.deepEqual(
+    summarizeIngestOutcome({
+      sourcesProcessed: 0,
+      sourceErrorCount: 4,
+      draftNeedsRebuild: false,
+      draftBuilt: false,
+    }),
+    { ok: false, partial: false },
+  );
+});
+
+test("ingest fails if required magazine rebuild fails after source processing", () => {
+  assert.deepEqual(
+    summarizeIngestOutcome({
+      sourcesProcessed: 3,
+      sourceErrorCount: 0,
+      draftNeedsRebuild: true,
+      draftBuilt: false,
+    }),
+    { ok: false, partial: false },
+  );
+});
 
 test("article URLs stay on the source domain and lose tracking fragments", () => {
   assert.equal(

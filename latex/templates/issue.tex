@@ -3,8 +3,13 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
+\usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{hyperref}
+\pdfstringdefDisableCommands{%
+  \def\ensuremath#1{#1}%
+  \def\mu{mu}%
+}
 \usepackage{fancyhdr}
 \usepackage{enumitem}
 \usepackage{parskip}

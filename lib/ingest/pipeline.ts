@@ -19,6 +19,10 @@ import { rebuildMagazineDraft } from "@/lib/magazine/build";
 import { MAX_ISSUE_COVERAGE_DAYS } from "@/lib/magazine/publication-readiness";
 import { shouldRebuildMagazineDraft } from "@/lib/magazine/rebuild-needed";
 import { getShortItemWarnings } from "@/lib/ingest/short-item-warnings";
+import {
+  countSuccessfulSources,
+  summarizeIngestOutcome,
+} from "@/lib/ingest/outcome";
 
 const MAX_FULL_TEXT_REQUESTS_PER_SOURCE = 2;
 const URL_HASH_LOOKUP_BATCH_SIZE = 50;
@@ -32,6 +36,8 @@ const storedArticleResultSchema = z.object({
 });
 
 type IngestError = { source: string; message: string };
+
+class IngestPersistenceError extends Error {}
 
 function getErrorMessage(error: unknown) {
   const message =
@@ -110,6 +116,7 @@ export async function runIngest() {
 
     const storyCandidates = [...(recentStories ?? [])];
     const sourceErrors: IngestError[] = [];
+    const failedSourceIds = new Set<string>();
     const warnings: IngestError[] = [];
     const shortItemsBySource = new Map<string, number>();
     let newArticles = 0;
@@ -144,7 +151,9 @@ export async function runIngest() {
               .in("url_hash", hashBatch);
 
           if (existingArticlesError) {
-            throw new Error("Could not check previously fetched article URLs.");
+            throw new IngestPersistenceError(
+              "Could not check previously fetched article URLs.",
+            );
           }
           for (const article of existingArticles ?? []) {
             knownHashes.add(article.url_hash);
@@ -204,14 +213,25 @@ export async function runIngest() {
             p_title_fingerprint: fingerprintTitle(article.title),
           });
 
-          if (error) throw new Error("Could not save an ingested article.");
-          const stored = storedArticleResultSchema.parse(data);
+          if (error)
+            throw new IngestPersistenceError(
+              "Could not save an ingested article.",
+            );
+          const storedResult = storedArticleResultSchema.safeParse(data);
+          if (!storedResult.success) {
+            throw new IngestPersistenceError(
+              "The database returned an invalid stored article result.",
+            );
+          }
+          const stored = storedResult.data;
           if (!stored.created) {
             duplicateArticles += 1;
             continue;
           }
           if (!stored.story_id) {
-            throw new Error("The database did not return a story ID.");
+            throw new IngestPersistenceError(
+              "The database did not return a story ID.",
+            );
           }
 
           newArticles += 1;
@@ -234,6 +254,8 @@ export async function runIngest() {
           }
         }
       } catch (error) {
+        if (error instanceof IngestPersistenceError) throw error;
+        failedSourceIds.add(source.id);
         sourceErrors.push({
           source: source.name,
           message: getErrorMessage(error),
@@ -345,15 +367,17 @@ export async function runIngest() {
       }
     }
 
+    const sourcesProcessed = countSuccessfulSources(sources, failedSourceIds);
+    const outcome = summarizeIngestOutcome({
+      sourcesProcessed,
+      sourceErrorCount: sourceErrors.length,
+      draftNeedsRebuild,
+      draftBuilt: draft !== null,
+    });
     const result = {
-      ok: sourceErrors.length === 0 && (!draftNeedsRebuild || draft !== null),
+      ...outcome,
       runId: run.id,
-      sourcesProcessed: (sources ?? []).filter(
-        (source) =>
-          !sourceErrors.some(
-            (sourceError) => sourceError.source === source.name,
-          ),
-      ).length,
+      sourcesProcessed,
       scannedTrustedSourceIds: (sources ?? [])
         .map((source) => source.id)
         .sort(),
