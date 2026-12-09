@@ -47,8 +47,15 @@ function createSmokePng() {
 
 test("LaTeX text escaping protects TeX syntax and control characters", () => {
   assert.equal(
-    escapeTex("A&B 50% $x_1$ #tag {draft} ~ ^ \\input{secret}\u0001"),
-    "A\\&B 50\\% \\$x\\_1\\$ \\#tag \\{draft\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}input\\{secret\\}",
+    escapeTex("A&B 50% $x_1$ #tag {draft} ~ ^ \\input{secret}\u0001 — dash –"),
+    "A\\&B 50\\% \\$x\\_1\\$ \\#tag \\{draft\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}input\\{secret\\} --- dash ---",
+  );
+});
+
+test("scientific Greek letters and operators use portable TeX math", () => {
+  assert.equal(
+    escapeTex("μm / 5 µm; β ≤ 50; ΔT ≈ 2 °C"),
+    "\\ensuremath{\\mu}m / 5 \\ensuremath{\\mu}m; \\ensuremath{\\beta} \\ensuremath{\\le} 50; \\ensuremath{\\Delta}T \\ensuremath{\\approx} 2 \\textdegree{}C",
   );
 });
 
@@ -116,7 +123,7 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
         id: storyId,
         headline: "AI & 50% \\input{secret}",
         summary:
-          "The report says 50% and includes {editor} text with $values_1$.",
+          "The report says 50% and includes {editor} text with $values_1$, μm, β, and values ≤ 50. Scientific symbols: α γ δ ε ϵ ζ η θ ϑ ι κ λ ν ξ ο π ϖ ρ ϱ σ ς τ υ φ ϕ χ ψ ω Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω; operators ≥ ≈ ≠ × ÷ ± ∓ ∞ ∑ ∏ ∂ ∇ ∈ ∉ ∝ → ← ↔ ⇒ ⇐ ⇔; 20 °C.",
         section: "pakistan",
         imagePath: `images/${storyId}.png`,
         finalScore: 8,
@@ -178,6 +185,8 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
   assert.match(tex, /A second eligible story/);
   assert.match(tex, /\\small This story is rendered as a brief/);
   assert.match(tex, /AI \\& 50\\% \\textbackslash\{\}input/);
+  assert.match(tex, /\\ensuremath\{\\mu\}m/);
+  assert.match(tex, /\\ensuremath\{\\beta\}.*\\ensuremath\{\\le\} 50/);
   assert.doesNotMatch(tex, /\\input\{secret\}/);
   assert.match(tex, /50\\% \\& tested/);
   if (process.env.WRITE_LATEX_SMOKE === "1") {
