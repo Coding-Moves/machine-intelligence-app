@@ -27,6 +27,7 @@ async function main() {
       JSON.stringify(
         {
           ok: result.ok,
+          partial: result.partial,
           runId: result.runId,
           sourcesProcessed: result.sourcesProcessed,
           newArticles: result.newArticles,
@@ -44,6 +45,11 @@ async function main() {
         2,
       ),
     );
+    if (result.partial) {
+      console.warn(
+        `Ingest completed with ${result.sourceErrors.length} source error(s); see the JSON details above.`,
+      );
+    }
     if (!result.ok) process.exitCode = 1;
   } catch (error) {
     const message =
