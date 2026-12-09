@@ -19,7 +19,10 @@ import { rebuildMagazineDraft } from "@/lib/magazine/build";
 import { MAX_ISSUE_COVERAGE_DAYS } from "@/lib/magazine/publication-readiness";
 import { shouldRebuildMagazineDraft } from "@/lib/magazine/rebuild-needed";
 import { getShortItemWarnings } from "@/lib/ingest/short-item-warnings";
-import { summarizeIngestOutcome } from "@/lib/ingest/outcome";
+import {
+  countSuccessfulSources,
+  summarizeIngestOutcome,
+} from "@/lib/ingest/outcome";
 
 const MAX_FULL_TEXT_REQUESTS_PER_SOURCE = 2;
 const URL_HASH_LOOKUP_BATCH_SIZE = 50;
@@ -113,6 +116,7 @@ export async function runIngest() {
 
     const storyCandidates = [...(recentStories ?? [])];
     const sourceErrors: IngestError[] = [];
+    const failedSourceIds = new Set<string>();
     const warnings: IngestError[] = [];
     const shortItemsBySource = new Map<string, number>();
     let newArticles = 0;
@@ -251,6 +255,7 @@ export async function runIngest() {
         }
       } catch (error) {
         if (error instanceof IngestPersistenceError) throw error;
+        failedSourceIds.add(source.id);
         sourceErrors.push({
           source: source.name,
           message: getErrorMessage(error),
@@ -362,10 +367,7 @@ export async function runIngest() {
       }
     }
 
-    const sourcesProcessed = (sources ?? []).filter(
-      (source) =>
-        !sourceErrors.some((sourceError) => sourceError.source === source.name),
-    ).length;
+    const sourcesProcessed = countSuccessfulSources(sources, failedSourceIds);
     const outcome = summarizeIngestOutcome({
       sourcesProcessed,
       sourceErrorCount: sourceErrors.length,

@@ -1,3 +1,11 @@
+export function countSuccessfulSources(
+  sources: readonly { id: string }[] | null | undefined,
+  failedSourceIds: ReadonlySet<string>,
+) {
+  return (sources ?? []).filter((source) => !failedSourceIds.has(source.id))
+    .length;
+}
+
 export function summarizeIngestOutcome(input: {
   sourcesProcessed: number;
   sourceErrorCount: number;

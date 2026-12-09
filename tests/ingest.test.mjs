@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { summarizeIngestOutcome } from "../lib/ingest/outcome.ts";
+import {
+  countSuccessfulSources,
+  summarizeIngestOutcome,
+} from "../lib/ingest/outcome.ts";
 import {
   filterArticlesToIssueWindow,
   isAllowedSourceUrl,
@@ -19,6 +22,19 @@ const source = {
   kind: "news",
   fetch_full_text: false,
 };
+
+test("successful-source count uses source IDs even when names repeat", () => {
+  assert.equal(
+    countSuccessfulSources(
+      [
+        { id: "source-1", name: "Research feed" },
+        { id: "source-2", name: "Research feed" },
+      ],
+      new Set(["source-2"]),
+    ),
+    1,
+  );
+});
 
 test("a partial source failure is visible but does not fail successful ingest", () => {
   assert.deepEqual(
