@@ -154,7 +154,7 @@ test("publication stays blocked for incomplete coverage, reviews, source pass, e
   );
 
   assert.equal(readiness.canPublish, false);
-  assert.ok(readiness.blockers.length >= 8);
+  assert.ok(readiness.blockers.length >= 7);
   assert.ok(readiness.blockers.some((blocker) => blocker.includes("Gemini")));
   assert.ok(
     readiness.blockers.some((blocker) => blocker.includes("trusted source")),
@@ -177,4 +177,14 @@ test("duplicate or not-yet-eligible stories cannot satisfy the publication check
   assert.ok(
     readiness.blockers.some((blocker) => blocker.includes("duplicate")),
   );
+});
+
+test("a curated subset of eligible stories can satisfy the issue selection check", () => {
+  const otherEligibleStory = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const readiness = evaluatePublishReadiness(
+    readyInput({ eligibleStoryIds: [storyId, otherEligibleStory] }),
+  );
+
+  assert.equal(readiness.canPublish, true);
+  assert.deepEqual(readiness.blockers, []);
 });

@@ -35,7 +35,7 @@ const stories = [
   },
 ];
 
-test("fallback lays out every eligible story and briefs overflow", () => {
+test("fallback lays out a compact balanced selection and briefs overflow", () => {
   const items = createFallbackLayout(stories, sections);
 
   assert.equal(items.length, stories.length);
@@ -52,10 +52,39 @@ test("fallback lays out every eligible story and briefs overflow", () => {
   assert.equal(isValidIssueLayout(items, stories, sections), true);
 });
 
-test("layout validation rejects omitted stories, reassignment, and unbriefed overflow", () => {
+test("layout validation allows a valid subset and rejects out-of-pool stories or bad placement", () => {
   const fallback = createFallbackLayout(stories, sections);
 
-  assert.equal(isValidIssueLayout(fallback.slice(1), stories, sections), false);
+  assert.equal(
+    isValidIssueLayout(
+      [
+        {
+          storyId: stories[0].id,
+          section: "pakistan",
+          order: 1,
+          presentation: "feature",
+        },
+      ],
+      stories,
+      sections,
+    ),
+    true,
+  );
+  assert.equal(
+    isValidIssueLayout(
+      [
+        {
+          storyId: "44444444-4444-4444-8444-444444444444",
+          section: "pakistan",
+          order: 1,
+          presentation: "feature",
+        },
+      ],
+      stories,
+      sections,
+    ),
+    false,
+  );
   assert.equal(
     isValidIssueLayout(
       fallback.map((item) =>
@@ -75,6 +104,25 @@ test("layout validation rejects omitted stories, reassignment, and unbriefed ove
       sections,
     ),
     false,
+  );
+});
+
+test("fallback never selects more than the issue story cap", () => {
+  const largePool = Array.from({ length: 120 }, (_, index) => ({
+    id: `${String(index + 1).padStart(8, "0")}-1111-4111-8111-111111111111`,
+    headline: `Story ${index + 1}`,
+    section: sections[index % sections.length].id,
+    finalScore: 120 - index,
+  }));
+  const fallback = createFallbackLayout(largePool, sections);
+
+  assert.equal(fallback.length, 24);
+  assert.deepEqual(
+    sections.map(
+      (section) =>
+        fallback.filter((item) => item.section === section.id).length,
+    ),
+    [6, 6, 6, 6],
   );
 });
 

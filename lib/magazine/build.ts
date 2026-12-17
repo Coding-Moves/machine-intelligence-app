@@ -26,13 +26,19 @@ import { fetchAllPages, fetchRowsByIds } from "@/lib/supabase/batched-query";
 import type { Json } from "@/lib/supabase/types";
 import { MAX_ISSUE_COVERAGE_DAYS } from "@/lib/magazine/publication-readiness";
 import { magazineImageFileName } from "@/lib/magazine/image-file";
+import { getCandidateStoryHash } from "@/lib/magazine/rebuild-needed";
+import {
+  MAX_ISSUE_STORIES,
+  MAX_PLANNER_CANDIDATES_PER_SECTION,
+} from "@/lib/magazine/layout";
 
 const factsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
 const savedPlanSchema = z.object({
-  items: z.array(planItemSchema),
+  items: z.array(planItemSchema).max(MAX_ISSUE_STORIES),
   provider: z.enum(["gemini", "fallback"]),
   warning: z.string().nullable(),
   generatedAt: z.string(),
+  candidateHash: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
@@ -95,7 +101,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     admin
       .from("stories")
       .select(
-        "id, headline, summary, key_facts, section, final_score, status, is_ai_related",
+        "id, headline, summary, key_facts, section, final_score, first_seen_at, status, is_ai_related",
       )
       .in("status", ["ready", "approved"])
       .eq("is_ai_related", true)
@@ -109,9 +115,21 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   const eligible = (data ?? []).filter(
     (story) => story.section && story.summary?.trim(),
   );
-  const ids = eligible.map((story) => story.id);
+  const sectionCounts = new Map<string, number>();
+  const candidates = eligible.filter((story) => {
+    const count = sectionCounts.get(story.section!) ?? 0;
+    if (count >= MAX_PLANNER_CANDIDATES_PER_SECTION) return false;
+    sectionCounts.set(story.section!, count + 1);
+    return true;
+  });
+  const ids = candidates.map((story) => story.id);
+  const eligibleStoryIds = eligible.map((story) => story.id);
   if (!ids.length)
-    return { stories: [] as RenderStory[], skipped: (data ?? []).length };
+    return {
+      stories: [] as RenderStory[],
+      eligibleStoryIds,
+      skipped: (data ?? []).length,
+    };
 
   const { data: articles, error: articlesError } = await fetchRowsByIds(
     ids,
@@ -178,7 +196,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   }
 
   return {
-    stories: eligible.flatMap((story) => {
+    stories: candidates.flatMap((story) => {
       const section = story.section;
       if (!section) return [];
       const facts = factsSchema.safeParse(story.key_facts);
@@ -189,24 +207,35 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
           summary: story.summary ?? "",
           section,
           finalScore: Number(story.final_score ?? 0),
+          firstSeenAt: story.first_seen_at,
           keyFacts: facts.success ? facts.data : [],
           sources: articlesByStory.get(story.id) ?? [],
           imagePath: imagePathByStory.get(story.id),
         },
       ];
     }),
+    eligibleStoryIds,
     skipped: (data ?? []).length - eligible.length,
   };
 }
 
 function toPlanStories(stories: RenderStory[]): PlanStory[] {
   return stories.map(
-    ({ id, headline, summary, section, finalScore, keyFacts }) => ({
+    ({
       id,
       headline,
       summary,
       section,
       finalScore,
+      firstSeenAt,
+      keyFacts,
+    }) => ({
+      id,
+      headline,
+      summary,
+      section,
+      finalScore,
+      firstSeenAt,
       keyFacts,
     }),
   );
@@ -286,7 +315,7 @@ export async function rebuildMagazineDraft(options?: {
   if (currentEdition.draft_revision !== revision)
     throw new Error("The draft changed before its layout could be generated.");
   const template = readMagazineTemplate(currentEdition.layout);
-  const { stories, skipped } = await fetchReadyStories(
+  const { stories, eligibleStoryIds, skipped } = await fetchReadyStories(
     admin,
     currentEdition.window_start ?? currentEdition.created_at,
   );
@@ -315,6 +344,7 @@ export async function rebuildMagazineDraft(options?: {
       provider: plan.provider,
       warning: planDetails.warning,
       generatedAt,
+      candidateHash: getCandidateStoryHash(eligibleStoryIds),
     },
   } as Json;
   const rendered = await saveRenderedTex({
@@ -354,7 +384,9 @@ export async function rebuildMagazineDraft(options?: {
     );
   return {
     editionId: currentEdition.id,
-    storyCount: stories.length,
+    storyCount: plan.items.length,
+    candidateCount: stories.length,
+    eligibleStoryCount: eligibleStoryIds.length,
     provider: plan.provider,
     warning: planDetails.warning,
   };

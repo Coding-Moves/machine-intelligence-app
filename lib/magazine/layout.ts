@@ -15,6 +15,9 @@ export type LayoutStory = {
   finalScore: number;
 };
 
+export const MAX_ISSUE_STORIES = 24;
+export const MAX_PLANNER_CANDIDATES_PER_SECTION = 12;
+
 export function sectionLayoutChanged(
   previous: MagazineTemplate["sections"],
   next: MagazineTemplate["sections"],
@@ -53,13 +56,27 @@ export function createFallbackLayout(
   sections: MagazineTemplate["sections"],
 ): LayoutItem[] {
   const sectionById = new Map(sections.map((section) => [section.id, section]));
-  const sorted = [...stories].sort(
-    (left, right) =>
-      sections.findIndex((section) => section.id === left.section) -
-        sections.findIndex((section) => section.id === right.section) ||
-      right.finalScore - left.finalScore ||
-      left.headline.localeCompare(right.headline),
+  const bySection = sections.map((section) =>
+    stories
+      .filter((story) => story.section === section.id)
+      .sort(
+        (left, right) =>
+          right.finalScore - left.finalScore ||
+          left.headline.localeCompare(right.headline),
+      ),
   );
+  const sorted: LayoutStory[] = [];
+  for (let offset = 0; sorted.length < MAX_ISSUE_STORIES; offset += 1) {
+    let added = false;
+    for (const sectionStories of bySection) {
+      const story = sectionStories[offset];
+      if (!story) continue;
+      sorted.push(story);
+      added = true;
+      if (sorted.length === MAX_ISSUE_STORIES) break;
+    }
+    if (!added) break;
+  }
   const sectionOrders = new Map<StorySection, number>();
   return sorted.map((story) => {
     const order = (sectionOrders.get(story.section) ?? 0) + 1;
@@ -85,8 +102,9 @@ export function isValidIssueLayout(
   sections: MagazineTemplate["sections"],
 ) {
   const expected = new Map(stories.map((story) => [story.id, story.section]));
-  if (items.length !== stories.length) return false;
-  if (new Set(items.map((item) => item.storyId)).size !== stories.length) {
+  if (items.length > MAX_ISSUE_STORIES) return false;
+  if (stories.length > 0 && items.length === 0) return false;
+  if (new Set(items.map((item) => item.storyId)).size !== items.length) {
     return false;
   }
   if (!items.every((item) => expected.get(item.storyId) === item.section)) {

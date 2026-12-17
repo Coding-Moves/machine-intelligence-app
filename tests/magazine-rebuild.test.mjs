@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shouldRebuildMagazineDraft } from "../lib/magazine/rebuild-needed.ts";
+import {
+  getCandidateStoryHash,
+  shouldRebuildMagazineDraft,
+} from "../lib/magazine/rebuild-needed.ts";
 
 const first = "11111111-1111-4111-8111-111111111111";
 const second = "22222222-2222-4222-8222-222222222222";
@@ -12,6 +15,7 @@ function layout(ids, overrides = {}) {
       provider: "gemini",
       warning: null,
       generatedAt: "2026-11-26T00:00:00.000Z",
+      candidateHash: getCandidateStoryHash(ids),
       ...overrides,
     },
   };
@@ -37,13 +41,25 @@ test("a story that aged out of rolling coverage triggers a rebuild", () => {
   );
 });
 
-test("a newly eligible story missing from the plan triggers a rebuild", () => {
+test("new eligible candidates trigger a rebuild when the saved pool fingerprint is stale", () => {
   assert.equal(
     shouldRebuildMagazineDraft({
       layout: layout([first]),
       eligibleStoryIds: [first, second],
     }),
     true,
+  );
+});
+
+test("a curated subset does not rebuild repeatedly when its candidate pool is unchanged", () => {
+  assert.equal(
+    shouldRebuildMagazineDraft({
+      layout: layout([first], {
+        candidateHash: getCandidateStoryHash([first, second]),
+      }),
+      eligibleStoryIds: [first, second],
+    }),
+    false,
   );
 });
 
