@@ -68,7 +68,7 @@ export function evaluatePublishReadiness(input: {
   }
   if (!input.planUsesGemini) {
     blockers.push(
-      "Gemini must produce a valid complete magazine layout before publishing.",
+      "Gemini must produce a valid curated magazine layout before publishing.",
     );
   }
   if (!input.storyIds.length) {

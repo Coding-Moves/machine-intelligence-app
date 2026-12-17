@@ -155,7 +155,11 @@ test("publication stays blocked for incomplete coverage, reviews, source pass, e
 
   assert.equal(readiness.canPublish, false);
   assert.ok(readiness.blockers.length >= 7);
-  assert.ok(readiness.blockers.some((blocker) => blocker.includes("Gemini")));
+  assert.ok(
+    readiness.blockers.some((blocker) =>
+      blocker.includes("valid curated magazine layout"),
+    ),
+  );
   assert.ok(
     readiness.blockers.some((blocker) => blocker.includes("trusted source")),
   );
