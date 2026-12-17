@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { fetchAllPages, fetchRowsByIds } from "@/lib/supabase/batched-query";
+import { fetchRowsByIds } from "@/lib/supabase/batched-query";
 import { magazineImageFileName } from "@/lib/magazine/image-file";
+import { MAX_ISSUE_STORIES } from "@/lib/magazine/layout";
 import { getCronSecret } from "@/lib/env";
 import { hasValidCronBearer } from "@/lib/security/cron-auth";
 
@@ -10,6 +11,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const requestSchema = z.object({ editionId: z.string().uuid().optional() });
+const editionLayoutSchema = z
+  .object({
+    plan: z.object({
+      items: z
+        .array(z.object({ storyId: z.string().uuid() }))
+        .max(MAX_ISSUE_STORIES),
+    }),
+  })
+  .passthrough();
 
 export async function POST(request: Request) {
   let secret: string;
@@ -43,7 +53,7 @@ export async function POST(request: Request) {
     const admin = createSupabaseAdminClient();
     let query = admin
       .from("editions")
-      .select("id, status, tex_path, tex_hash, window_start, created_at")
+      .select("id, tex_path, tex_hash, layout")
       .eq("status", "draft");
     if (input.editionId) query = query.eq("id", input.editionId);
     const { data: edition, error } = await query.maybeSingle();
@@ -74,6 +84,21 @@ export async function POST(request: Request) {
       throw new Error("The draft source path is invalid.");
     }
 
+    const layout = editionLayoutSchema.safeParse(edition.layout);
+    if (
+      !layout.success ||
+      new Set(layout.data.plan.items.map((item) => item.storyId)).size !==
+        layout.data.plan.items.length
+    ) {
+      return Response.json({
+        ok: true,
+        ready: false,
+        reason:
+          "Rebuild the draft with a valid curated story selection before compiling.",
+      });
+    }
+    const storyIds = layout.data.plan.items.map((item) => item.storyId);
+
     const pdfPath = `${edition.id}/${edition.tex_hash}.pdf`;
     const [
       { data: source, error: sourceError },
@@ -91,28 +116,6 @@ export async function POST(request: Request) {
       throw new Error("Could not create a temporary PDF upload link.");
     }
 
-    const { data: eligibleStories, error: storiesError } = await fetchAllPages(
-      (from, to) =>
-        admin
-          .from("stories")
-          .select("id")
-          .in("status", ["ready", "approved"])
-          .eq("is_ai_related", true)
-          .gte(
-            "first_seen_at",
-            new Date(
-              Math.max(
-                Date.parse(edition.window_start ?? edition.created_at),
-                Date.now() - 30 * 24 * 60 * 60 * 1000,
-              ),
-            ).toISOString(),
-          )
-          .order("id", { ascending: true })
-          .range(from, to),
-    );
-    if (storiesError) throw new Error("Could not find eligible issue stories.");
-
-    const storyIds = (eligibleStories ?? []).map((story) => story.id);
     const { data: images, error: imagesError } = storyIds.length
       ? await fetchRowsByIds(storyIds, (ids, from, to) =>
           admin
