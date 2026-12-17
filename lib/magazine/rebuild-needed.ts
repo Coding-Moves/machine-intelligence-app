@@ -1,7 +1,16 @@
+import { createHash } from "node:crypto";
+import { MAX_ISSUE_STORIES } from "./layout.ts";
+
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+export function getCandidateStoryHash(storyIds: string[]) {
+  return createHash("sha256")
+    .update([...new Set(storyIds)].sort().join("\n"), "utf8")
+    .digest("hex");
 }
 
 export function shouldRebuildMagazineDraft(input: {
@@ -23,13 +32,26 @@ export function shouldRebuildMagazineDraft(input: {
   ) {
     return true;
   }
+  if (
+    typeof savedPlan.candidateHash !== "string" ||
+    !/^[a-f0-9]{64}$/.test(savedPlan.candidateHash)
+  ) {
+    return true;
+  }
+  if (
+    savedPlan.candidateHash !== getCandidateStoryHash(input.eligibleStoryIds)
+  ) {
+    return true;
+  }
 
   const plannedIds = savedItems.map((item) => record(item)?.storyId);
   if (plannedIds.some((id) => typeof id !== "string")) return true;
-  if (plannedIds.length !== input.eligibleStoryIds.length) return true;
+  if (plannedIds.length > MAX_ISSUE_STORIES) return true;
 
   const planned = new Set(plannedIds as string[]);
   if (planned.size !== plannedIds.length) return true;
-  if (input.eligibleStoryIds.some((id) => !planned.has(id))) return true;
+  if ([...planned].some((id) => !input.eligibleStoryIds.includes(id))) {
+    return true;
+  }
   return input.eligibleStoryIds.length > 0 && savedPlan.provider !== "gemini";
 }

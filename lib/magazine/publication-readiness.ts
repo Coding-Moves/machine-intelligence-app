@@ -1,3 +1,5 @@
+import { MAX_ISSUE_STORIES } from "./layout.ts";
+
 export const MINIMUM_ISSUE_AGE_DAYS = 7;
 export const MAX_ISSUE_COVERAGE_DAYS = 30;
 export const MAX_PUBLISHED_ISSUE_PAGES = 25;
@@ -66,12 +68,17 @@ export function evaluatePublishReadiness(input: {
   }
   if (!input.planUsesGemini) {
     blockers.push(
-      "Gemini must produce a valid complete magazine layout before publishing.",
+      "Gemini must produce a valid curated magazine layout before publishing.",
     );
   }
   if (!input.storyIds.length) {
     blockers.push(
       "Wait for at least one in-scope story to pass the automatic checks.",
+    );
+  }
+  if (selectedIds.size > MAX_ISSUE_STORIES) {
+    blockers.push(
+      `The magazine plan has more than ${MAX_ISSUE_STORIES} stories; rebuild it with a shorter curated selection.`,
     );
   }
   if (selectedIds.size !== input.storyIds.length) {
@@ -85,13 +92,8 @@ export function evaluatePublishReadiness(input: {
       "Rebuild the issue; its story plan no longer matches the database.",
     );
   }
-  if (
-    input.eligibleStoryIds.length !== selectedIds.size ||
-    [...eligibleIds].some((id) => !selectedIds.has(id))
-  ) {
-    blockers.push(
-      "Rebuild the issue to include every automatically eligible story from this coverage window.",
-    );
+  if ([...selectedIds].some((id) => !eligibleIds.has(id))) {
+    blockers.push("Rebuild the issue; its plan contains an ineligible story.");
   }
   if (
     input.stories.some(
