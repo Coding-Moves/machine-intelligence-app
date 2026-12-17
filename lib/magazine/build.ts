@@ -178,7 +178,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     await fetchRowsByIds(ids, (storyIds, from, to) =>
       admin
         .from("images")
-        .select("story_id, storage_path")
+        .select("story_id, storage_path, credit")
         .in("story_id", storyIds)
         .eq("license", "own")
         .eq("approved", true)
@@ -188,10 +188,12 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   if (illustrationsError)
     throw new Error("Could not load approved illustrations.");
   const imagePathByStory = new Map<string, string>();
+  const imageCreditByStory = new Map<string, string>();
   for (const image of illustrations ?? []) {
     const fileName = magazineImageFileName(image.story_id, image.storage_path);
     if (image.story_id && fileName && !imagePathByStory.has(image.story_id)) {
       imagePathByStory.set(image.story_id, `images/${fileName}`);
+      imageCreditByStory.set(image.story_id, image.credit);
     }
   }
 
@@ -211,6 +213,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
           keyFacts: facts.success ? facts.data : [],
           sources: articlesByStory.get(story.id) ?? [],
           imagePath: imagePathByStory.get(story.id),
+          imageCredit: imageCreditByStory.get(story.id),
         },
       ];
     }),

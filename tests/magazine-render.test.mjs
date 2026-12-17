@@ -166,7 +166,7 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
   assert.match(tex, /Machine Intelligence/);
   assert.match(tex, /Academic supervision/);
   assert.match(tex, /Dr\. Example/);
-  assert.match(tex, /\\section\*\{In This Issue\}/);
+  assert.match(tex, /\\section\*\{At a glance\}/);
   assert.match(tex, new RegExp(`\\\\hyperref\\[story-${storyId}\\]`));
   assert.match(tex, new RegExp(`\\\\label\\{story-${storyId}\\}`));
   assert.match(
@@ -197,7 +197,7 @@ test("magazine renderer escapes hostile story text and keeps notes clearly label
   }
 });
 
-test("large issue contents remain a separate, linked list", async () => {
+test("large issue keeps linked story pages and a source index", async () => {
   const sections = [
     { id: "pakistan", label: "Pakistan", slots: 3 },
     { id: "global", label: "Global", slots: 3 },
@@ -258,7 +258,7 @@ test("large issue contents remain a separate, linked list", async () => {
     editorNoteApproved: false,
   });
 
-  assert.equal((tex.match(/\\item \\hyperref\[story-/g) ?? []).length, 50);
+  assert.equal((tex.match(/\\hyperref\[story-/g) ?? []).length, 100);
   assert.equal((tex.match(/\\label\{story-/g) ?? []).length, 50);
   assert.match(tex, /\\begin\{multicols\}\{2\}/);
   assert.doesNotMatch(tex, /STORIES BEYOND SECTION TARGET/);
