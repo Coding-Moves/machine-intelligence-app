@@ -129,7 +129,10 @@ async function generateStory(
   throw new Error("The generated headline or deck is a question.");
 }
 
-export async function enrichPendingStories(admin: AdminClient) {
+export async function enrichPendingStories(
+  admin: AdminClient,
+  canStart: () => boolean = () => true,
+) {
   const { GEMINI_API_KEY, WRITER_MODEL } = getServerEnv();
   if (!GEMINI_API_KEY) {
     return {
@@ -155,6 +158,7 @@ export async function enrichPendingStories(admin: AdminClient) {
   const warnings: { storyId: string; message: string }[] = [];
 
   for (const story of pending ?? []) {
+    if (!canStart()) break;
     try {
       const { data: articles, error: articleError } = await admin
         .from("articles")
