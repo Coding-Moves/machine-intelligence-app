@@ -1,5 +1,7 @@
 import { setImageApproval } from "@/app/desk/actions";
 import Image from "next/image";
+import { pagination, type PageParams } from "@/lib/pagination";
+import { Pagination } from "@/components/pagination";
 import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,15 +12,17 @@ import { siteCopy } from "@/content/site";
 
 export const dynamic = "force-dynamic";
 
-export default async function ImagesPage() {
+export default async function ImagesPage({ searchParams }: { searchParams: Promise<PageParams> }) {
+  const params = await searchParams;
+  const paging = pagination(params);
   await requireEditor();
   const admin = createSupabaseAdminClient();
-  const { data: rows, error } = await admin
+  const { data: rows, error, count } = await admin
     .from("images")
-    .select("id, story_id, storage_path, credit, approved, created_at")
+    .select("id, story_id, storage_path, credit, approved, created_at", { count: "exact" })
     .eq("license", "own")
     .order("created_at", { ascending: false })
-    .limit(100);
+    .order("id").range(paging.from, paging.to);
   if (error) throw new Error("Could not load magazine illustrations.");
 
   const storyIds = [
@@ -94,6 +98,7 @@ export default async function ImagesPage() {
                     }
                     width={960}
                     height={540}
+                    loading="lazy"
                     unoptimized
                     className="bg-paper aspect-video w-full object-cover"
                   />
@@ -142,6 +147,7 @@ export default async function ImagesPage() {
           </div>
         )}
       </div>
+      <Pagination path="/desk/images" params={params} {...paging} total={count ?? 0} />
     </Section>
   );
 }

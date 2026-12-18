@@ -4,15 +4,19 @@ import { IssueCard } from "@/components/issue-card";
 import { PageHeading } from "@/components/page-heading";
 import { Section } from "@/components/ui/section";
 import { siteCopy } from "@/content/site";
-import { getIssues } from "@/lib/data/issues";
+import { getIssuesPage } from "@/lib/data/issues";
+import { pagination, type PageParams } from "@/lib/pagination";
+import { Pagination } from "@/components/pagination";
 
 export const metadata: Metadata = {
   title: siteCopy.issues.title,
   description: siteCopy.issues.description,
 };
 
-export default async function IssuesPage() {
-  const issues = await getIssues();
+export default async function IssuesPage({ searchParams }: { searchParams: Promise<PageParams> }) {
+  const params = await searchParams;
+  const paging = pagination(params);
+  const { issues, total } = await getIssuesPage(paging.from, paging.to);
 
   return (
     <Section className="min-h-[65vh]">
@@ -31,6 +35,7 @@ export default async function IssuesPage() {
           />
         )}
       </div>
+      <Pagination path="/issues" params={params} {...paging} total={total} />
     </Section>
   );
 }

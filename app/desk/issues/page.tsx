@@ -1,3 +1,5 @@
+import { pagination, type PageParams } from "@/lib/pagination";
+import { Pagination } from "@/components/pagination";
 import { PageHeading } from "@/components/page-heading";
 import { PublicationEmailDeliveryForm } from "@/components/publication-email-delivery-form";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,22 +25,21 @@ export const dynamic = "force-dynamic";
 export default async function IssuesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ published?: string }>;
+  searchParams: Promise<PageParams>;
 }) {
   const { editor } = await requireEditor();
   const params = await searchParams;
+  const paging = pagination(params);
   const admin = createSupabaseAdminClient();
-  const [{ data: editions, error }, deliveryResult] = await Promise.all([
-    admin
-      .from("editions")
-      .select("id, slug, title, status, created_at, published_at")
-      .order("created_at", { ascending: false }),
-    editor.role === "admin"
-      ? admin
-          .from("publication_email_deliveries")
-          .select("edition_id, recipient, status, last_error, sent_at")
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const { data: editions, error, count } = await admin
+    .from("editions")
+    .select("id, slug, title, status, created_at, published_at", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id").range(paging.from, paging.to);
+  const editionIds = (editions ?? []).map((edition) => edition.id);
+  const deliveryResult = editor.role === "admin" && editionIds.length
+    ? await admin.from("publication_email_deliveries")
+        .select("edition_id, recipient, status, last_error, sent_at").in("edition_id", editionIds)
+    : { data: [], error: null };
 
   if (error) throw new Error("Could not load editions: " + error.message);
 
@@ -193,6 +194,7 @@ export default async function IssuesPage({
           />
         )}
       </div>
+      <Pagination path="/desk/issues" params={params} {...paging} total={count ?? 0} />
     </Section>
   );
 }
