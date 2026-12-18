@@ -306,9 +306,10 @@ export async function saveStoryEdit(formData: FormData) {
     .maybeSingle();
   if (error || !updatedStory)
     throw new Error("Could not save the story changes.");
-  if (story.status === "ready" || story.status === "approved")
+  if (story.status === "ready" || story.status === "approved") {
     await queueDraftRebuild();
-  after(() => processQueuedDraftRebuild(true));
+    after(() => processQueuedDraftRebuild(true));
+  }
   revalidatePath("/desk/stories");
   revalidatePath("/desk");
 }
