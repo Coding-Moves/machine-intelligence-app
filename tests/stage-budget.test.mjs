@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createStageBudget,
   parseIngestStage,
+  stageLockExpiresBefore,
 } from "../lib/ingest/stage-budget.ts";
 
 test("stage budget reserves time to record progress", () => {
