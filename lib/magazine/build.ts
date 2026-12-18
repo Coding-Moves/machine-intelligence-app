@@ -1,3 +1,4 @@
+import { selectStoryImages } from "@/lib/magazine/story-images";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -179,9 +180,9 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     await fetchRowsByIds(ids, (storyIds, from, to) =>
       admin
         .from("images")
-        .select("story_id, storage_path, credit")
+        .select("id, story_id, storage_path, credit, license")
         .in("story_id", storyIds)
-        .eq("license", "own")
+        .in("license", ["own", "source_courtesy"])
         .eq("approved", true)
         .order("id", { ascending: true })
         .range(from, to),
@@ -190,7 +191,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     throw new Error("Could not load approved illustrations.");
   const imagePathByStory = new Map<string, string>();
   const imageCreditByStory = new Map<string, string>();
-  for (const image of illustrations ?? []) {
+  for (const image of selectStoryImages(illustrations ?? [])) {
     const fileName = magazineImageFileName(image.story_id, image.storage_path);
     if (image.story_id && fileName && !imagePathByStory.has(image.story_id)) {
       imagePathByStory.set(image.story_id, `images/${fileName}`);

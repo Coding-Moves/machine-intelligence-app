@@ -14,7 +14,11 @@ export type StorySection = "pakistan" | "global" | "research" | "industry";
 export type StoryStatus =
   "candidate" | "ready" | "approved" | "rejected" | "published";
 export type ImageLicense =
-  "press_kit" | "wikimedia_cc" | "own" | "source_og_needs_review";
+  | "press_kit"
+  | "wikimedia_cc"
+  | "own"
+  | "source_og_needs_review"
+  | "source_courtesy";
 
 export interface Database {
   public: {
@@ -201,6 +205,7 @@ export interface Database {
           story_id: string | null;
           storage_path: string;
           credit: string;
+          source_url: string | null;
           license: ImageLicense;
           approved: boolean;
           created_at: string;
@@ -210,6 +215,7 @@ export interface Database {
           story_id?: string | null;
           storage_path: string;
           credit: string;
+          source_url?: string | null;
           license: ImageLicense;
           approved?: boolean;
           created_at?: string;
@@ -219,6 +225,7 @@ export interface Database {
           story_id?: string | null;
           storage_path?: string;
           credit?: string;
+          source_url?: string | null;
           license?: ImageLicense;
           approved?: boolean;
           created_at?: string;
