@@ -101,7 +101,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     admin
       .from("stories")
       .select(
-        "id, headline, summary, key_facts, section, final_score, first_seen_at, status, is_ai_related",
+        "id, headline, summary, deck, editorial_reason, key_facts, section, final_score, first_seen_at, status, is_ai_related",
       )
       .in("status", ["ready", "approved"])
       .eq("is_ai_related", true)
@@ -207,6 +207,8 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
           id: story.id,
           headline: story.headline,
           summary: story.summary ?? "",
+          deck: story.deck,
+          editorialReason: story.editorial_reason,
           section,
           finalScore: Number(story.final_score ?? 0),
           firstSeenAt: story.first_seen_at,

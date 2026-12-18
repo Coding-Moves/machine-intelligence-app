@@ -72,6 +72,7 @@ export interface Database {
           ai_importance: number | null;
           ai_pakistan_relevance: number | null;
           editorial_reason: string | null;
+          deck: string | null;
           is_ai_related: boolean | null;
           final_score: number | null;
           status: StoryStatus;
@@ -93,6 +94,7 @@ export interface Database {
           ai_importance?: number | null;
           ai_pakistan_relevance?: number | null;
           editorial_reason?: string | null;
+          deck?: string | null;
           is_ai_related?: boolean | null;
           final_score?: number | null;
           status?: StoryStatus;
@@ -114,6 +116,7 @@ export interface Database {
           ai_importance?: number | null;
           ai_pakistan_relevance?: number | null;
           editorial_reason?: string | null;
+          deck?: string | null;
           is_ai_related?: boolean | null;
           final_score?: number | null;
           status?: StoryStatus;

@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { escapeTex } from "./escape.ts";
+import { escapeTex as escapeRawTex } from "./escape.ts";
+import { normalizeEditorialText } from "./editorial-text.ts";
+
+function escapeTex(value: string) {
+  return escapeRawTex(normalizeEditorialText(value));
+}
 import type { MagazineTemplate } from "./template.ts";
 import type { IssuePlan, PlanStory } from "./plan.ts";
 import { sortPlanItems } from "./layout.ts";
