@@ -60,3 +60,9 @@ jobs:
           name: may-2026-reference
           path: latex/reference/may-2026.pdf
           if-no-files-found: error
+      - name: Upload generated magazine smoke PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-magazine-smoke
+          path: latex/generated-render-smoke.pdf
+          if-no-files-found: error
