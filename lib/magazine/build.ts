@@ -2,6 +2,7 @@ import { selectStoryImages } from "@/lib/magazine/story-images";
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { questionHeadlineWarnings } from "@/lib/magazine/editorial-text";
 import { collapseDuplicateStories } from "@/lib/magazine/dedupe";
 import { z } from "zod";
 import {
@@ -297,10 +298,18 @@ async function saveRenderedTex(input: {
     (character) =>
       `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`,
   );
-  const warning = codes.length
-    ? `Unsupported PDF characters omitted: ${codes.join(", ")}.`
-    : null;
-  if (warning) console.warn(`Draft ${input.edition.id}: ${warning}`);
+  const warnings = codes.length
+    ? [`Unsupported PDF characters omitted: ${codes.join(", ")}.`]
+    : [];
+  const plannedIds = new Set(input.plan.items.map((item) => item.storyId));
+  warnings.push(
+    ...questionHeadlineWarnings(
+      input.stories.filter((story) => plannedIds.has(story.id)),
+    ),
+  );
+  for (const message of warnings)
+    console.warn(`Draft ${input.edition.id}: ${message}`);
+  const warning = warnings.join(" ") || null;
   const texHash = createHash("sha256").update(tex, "utf8").digest("hex");
   const path = `${input.edition.id}/${texHash}.tex`;
   const { error: uploadError } = await input.admin.storage

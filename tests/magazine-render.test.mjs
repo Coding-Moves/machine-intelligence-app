@@ -6,6 +6,7 @@ import { renderMagazineTex } from "../lib/magazine/render.ts";
 import {
   normalizeEditorialText,
   isStatementHeadline,
+  questionHeadlineWarnings,
 } from "../lib/magazine/editorial-text.ts";
 import { sameNamedEvent } from "../lib/ingest/cluster.ts";
 import { collapseDuplicateStories } from "../lib/magazine/dedupe.ts";
@@ -113,6 +114,17 @@ test("editorial punctuation and statement headings", () => {
   );
   assert.equal(isStatementHeadline("Can AI help?"), false);
   assert.equal(isStatementHeadline("AI helps students"), true);
+});
+
+test("question headline warnings name the story for desk editing", () => {
+  const warnings = questionHeadlineWarnings([
+    { id: "one", headline: "Can AI help students?" },
+    { id: "two", headline: "AI helps students" },
+    { id: "three", headline: 'Is this ready?"' },
+  ]);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /one.*Can AI help students\?/);
+  assert.match(warnings[1], /three.*Is this ready/);
 });
 
 test("PDF escaping retains supported text and reports removed code points once", () => {
