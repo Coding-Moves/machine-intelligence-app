@@ -21,6 +21,7 @@ const themes = {
 } as const;
 
 const tex = (value: string) => escapeRawTex(normalizeEditorialText(value));
+const headlineTex = (value: string) => tex(value.replace(/\?\s*$/, ""));
 
 function paragraphs(value: string) {
   return value.trim().split(/\n\s*\n/).map((p) => tex(p.replace(/\s*\n\s*/g, " "))).filter(Boolean).join("\n\n\\par\n\n");
@@ -76,7 +77,7 @@ function cover(template: MagazineTemplate, title: string, entries: ReturnType<ty
     "\\vspace{0.2cm}",
     "\\begin{tcolorbox}[colback=white,colframe=lightblue,arc=2mm,boxrule=0.5pt]",
     "{\\color{redaccent}\\scriptsize\\bfseries IN THIS ISSUE}\\par",
-    ...highlights.map(({ story, section }) => `{\\scriptsize\\textcolor{accent}{\\bfseries ${tex(template.sections.find((s) => s.id === section)?.label || section)}:} \\hyperref[story-${story.id}]{${tex(story.headline)}}}\\par`),
+    ...highlights.map(({ story, section }) => `{\\scriptsize\\textcolor{accent}{\\bfseries ${tex(template.sections.find((s) => s.id === section)?.label || section)}:} \\hyperref[story-${story.id}]{${headlineTex(story.headline)}}}\\par`),
     "\\end{tcolorbox}",
     `{\\color{lightblue}\\scriptsize Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
@@ -99,7 +100,7 @@ function contents(entries: ReturnType<typeof orderedStories>, template: Magazine
       if (!items.length) return [];
       return [
         `{\\color{accent}\\bfseries ${tex(section.label.toUpperCase())}}\\par`,
-        ...items.map(({ story }) => `\\noindent\\hyperref[story-${story.id}]{${tex(story.headline)}}\\hfill{\\color{redaccent}\\pageref*{story-${story.id}}}\\par`),
+        ...items.map(({ story }) => `\\noindent\\hyperref[story-${story.id}]{${headlineTex(story.headline)}}\\hfill{\\color{redaccent}\\pageref*{story-${story.id}}}\\par`),
       ];
     }),
     "\\hyperref[references]{References}\\hfill\\pageref{references}\\par",
@@ -166,7 +167,7 @@ function storyText(story: RenderStory, presentation: string) {
   return [
     "\\Needspace{6\\baselineskip}",
     `\\phantomsection\\label{story-${story.id}}`,
-    `{\\color{redaccent}\\Large\\bfseries ${tex(story.headline)}\\par}`,
+    `{\\color{redaccent}\\Large\\bfseries ${headlineTex(story.headline)}\\par}`,
     `{\\color{accent}\\scriptsize\\bfseries ${tex(story.section.toUpperCase())} \\textbar\\ ${presentation === "feature" ? "FEATURE" : "BRIEF"}}\\par`,
     story.deck ? `{\\itshape\\color{accent} ${tex(story.deck)}\\par}` : "",
     presentation === "feature" ? image(story, "8cm") : "",
@@ -189,7 +190,7 @@ function references(entries: ReturnType<typeof orderedStories>, template: Magazi
           const href = safeHref(source.url);
           if (!href) return [];
           const printed = source.url.split(/(?<=[/.?&=])/).map(tex).join("\\allowbreak{}");
-          return [`${tex(story.headline)} & \\href{${href}}{${tex(source.name)}}\\par{\\scriptsize ${printed}} \\\\`];
+          return [`${headlineTex(story.headline)} & \\href{${href}}{${tex(source.name)}}\\par{\\scriptsize ${printed}} \\\\`];
         }));
       if (!rows.length) return [];
       return [
@@ -245,7 +246,7 @@ export async function renderMagazineTex(input: {
         "\\begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm]",
         "{\\color{redaccent}\\bfseries In brief}\\par",
         ...briefs.map(({ story }) => [
-          `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${tex(story.headline)}}\\par`,
+          `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
           story.deck ? `{\\itshape\\color{accent} ${tex(story.deck)}}\\par` : "",
           paragraphs(story.summary), factTable(story),
         ].join("\n")),
