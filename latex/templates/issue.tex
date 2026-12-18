@@ -40,7 +40,7 @@
   \begin{tikzpicture}[remember picture,overlay]
     \fill[redaccent] (current page.south west) rectangle ([yshift=18mm]current page.south east);
     \node[anchor=center,text=white,align=center] at ([yshift=9mm]current page.south)
-      {\small Department of Artificial Intelligence\\\scriptsize NFC Institute of Engineering and Technology, Multan};
+      {\small Department of Artificial Intelligence\\\scriptsize NFC Institute of Engineering \& Technology, Multan};
   \end{tikzpicture}}
 \newcommand{\MIbackPage}{%
   \MInavyPage
@@ -73,6 +73,8 @@
     {\color{white}\large\bfseries #1}\hfill
     {\color{lightblue}\scriptsize #2\quad{\hypersetup{linkcolor=white}\hyperref[contents]{Back to contents}}}
   \end{tcolorbox}}
+\newcommand{\MItag}[1]{\tcbox[on line,boxrule=0pt,arc=1mm,colback=accent,
+  colupper=white,boxsep=1pt,left=2pt,right=2pt,top=1pt,bottom=1pt]{\scriptsize\bfseries #1}}
 \newcommand{\MIanalysis}[1]{%
   \begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm,boxrule=0.5pt]
   {\color{redaccent}\bfseries Why it matters for Pakistan}\par #1

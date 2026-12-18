@@ -26,10 +26,14 @@ export default async function StoriesPage({
   const paging = pagination(params);
   const queryText =
     typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const section = (["pakistan", "global", "research", "industry"] as const)
-    .find((value) => value === params.section) ?? "";
-  const status = (["candidate", "ready", "approved"] as const)
-    .find((value) => value === params.status) ?? "";
+  const section =
+    (["pakistan", "global", "research", "industry"] as const).find(
+      (value) => value === params.section,
+    ) ?? "";
+  const status =
+    (["candidate", "ready", "approved"] as const).find(
+      (value) => value === params.status,
+    ) ?? "";
   const admin = createSupabaseAdminClient();
   let query = admin
     .from("stories")

@@ -125,6 +125,9 @@ function cover(
     `{\\color{lightblue}\\scriptsize ${tex(template.coverTagline)}\\par}`,
     "\\vspace{0.25cm}",
     `\\MIframe{${path}}{6.5cm}`,
+    hero?.imageCredit
+      ? `{\\raggedleft\\scriptsize\\color{lightblue}${tex(hero.imageCredit)}\\par}`
+      : "",
     "\\vspace{0.2cm}",
     "\\begin{tcolorbox}[colback=white,colframe=lightblue,arc=2mm,boxrule=0.5pt]",
     "{\\color{redaccent}\\scriptsize\\bfseries IN THIS ISSUE}\\par",
@@ -136,9 +139,7 @@ function cover(
     `{\\color{lightblue}\\scriptsize Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
     "\\clearpage",
-  ]
-    .join("\n")
-    .replace("Engineering & Technology", "Engineering \\& Technology");
+  ].join("\n");
 }
 
 function contents(
@@ -247,8 +248,8 @@ function factTable(story: RenderStory) {
     facts.length
       ? [
           "\\begin{tcolorbox}[breakable,colback=white,colframe=accent,arc=1mm,boxrule=0.5pt]",
-          "{\\color{navy}\\bfseries At a glance}\\par\\textcolor{redaccent}{\\rule{\\linewidth}{1pt}}",
           "\\begin{tabularx}{\\linewidth}{>{\\bfseries}p{0.27\\linewidth}X}",
+          "\\rowcolor{navy}\\color{white}At a glance & \\color{white}Key details \\\\ \\arrayrulecolor{redaccent}\\hline",
           ...facts.map(
             (fact, index) =>
               `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(fact.label)} & ${tex(fact.value)} \\\\`,
@@ -271,8 +272,10 @@ function storyText(story: RenderStory, presentation: string) {
     "\\Needspace{6\\baselineskip}",
     `\\phantomsection\\label{story-${story.id}}`,
     `{\\color{redaccent}\\Large\\bfseries ${headlineTex(story.headline)}\\par}`,
-    `{\\color{accent}\\scriptsize\\bfseries ${tex(story.section.toUpperCase())} \\textbar\\ ${presentation === "feature" ? "FEATURE" : presentation === "brief" ? "BRIEF" : "REPORT"}}\\par`,
-    story.deck ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}\\par}` : "",
+    `\\MItag{${tex(story.section.toUpperCase())}}\\quad\\MItag{${presentation === "feature" ? "FEATURE" : "REPORT"}}\\par`,
+    story.deck
+      ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}\\par}`
+      : "",
     presentation === "feature" ? image(story, "8cm") : "",
     "\\begin{multicols}{2}",
     presentation !== "feature" ? image(story, "4.2cm") : "",
@@ -324,13 +327,13 @@ function backCover(template: MagazineTemplate, title: string) {
   return [
     "\\clearpage\\thispagestyle{empty}\\noindent\\MIbackPage",
     "\\begin{center}\\vspace*{3cm}",
-    "{\\color{white}\\Huge\\bfseries Machine\\par}",
-    "{\\color{lightblue}\\Huge\\bfseries Intelligence\\par}",
+    `{\\color{white}\\Huge\\bfseries ${tex(template.publicationName.split(/\s+/)[0])}\\par}`,
+    `{\\color{coverlight}\\Huge\\bfseries ${tex(template.publicationName.split(/\s+/).slice(1).join(" "))}\\par}`,
     `{\\color{lightblue} ${tex(title)}\\par}`,
     "\\vspace{1cm}",
     `{\\color{white} ${paragraphs(template.backCoverNote)}\\par}`,
     "\\vspace{1cm}",
-    `{\\color{lightblue}\\small Academic supervision: ${tex(template.supervisorName)}\\par}`,
+    `{\\color{lightblue}\\small Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
     `{\\color{lightblue}\\small Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
     "\\vfill",
     "{\\color{lightblue}\\scriptsize News photos are used with credit to their original publishers. All other images are AI-generated illustrations.\\par}",
@@ -356,6 +359,30 @@ export async function renderMagazineTex(input: {
     if (!items.length) return [];
     const normal = items.filter((entry) => entry.presentation !== "brief");
     const briefs = items.filter((entry) => entry.presentation === "brief");
+    const briefRows = Array.from(
+      { length: Math.ceil(briefs.length / 2) },
+      (_, index) => {
+        const cells = briefs
+          .slice(index * 2, index * 2 + 2)
+          .map(({ story }) =>
+            [
+              `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
+              story.deck
+                ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}}\\par`
+                : "",
+              paragraphs(story.summary),
+            ].join("\n"),
+          );
+        return (
+          cells
+            .map(
+              (cell) =>
+                `\\begin{minipage}[t]{0.47\\linewidth}\\vspace{0pt}\n${cell}\n\\end{minipage}`,
+            )
+            .join("\\hfill") + "\\par\\smallskip"
+        );
+      },
+    );
     const header = `${section.label} - NFC IET Multan, AI Department - ${input.title}`;
     return [
       "\\clearpage",
@@ -368,16 +395,7 @@ export async function renderMagazineTex(input: {
         ? [
             "\\begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm]",
             "{\\color{redaccent}\\bfseries In brief}\\par",
-            ...briefs.map(({ story }) =>
-              [
-                `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
-                story.deck
-                  ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}}\\par`
-                  : "",
-                paragraphs(story.summary),
-                factTable(story),
-              ].join("\n"),
-            ),
+            ...briefRows,
             "\\end{tcolorbox}",
           ].join("\n")
         : "",
