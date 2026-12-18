@@ -113,24 +113,26 @@ function leadershipChangeTokens(title: string) {
   return leadership && change;
 }
 
-function hasSharedNamedEntities(left: string, right: string) {
-  const namedWords = (title: string) =>
-    new Set(
-      (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
-        .map((word) => word.toLocaleLowerCase("en"))
-        .filter((word) => !COMMON_TITLE_WORDS.has(word)),
-    );
+export function sharedEntitySimilarity(left: string, right: string) {
+  const namedWords = (title: string) => new Set(
+    (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
+      .map((word) => word.toLocaleLowerCase("en"))
+      .filter((word) => !COMMON_TITLE_WORDS.has(word) && !STOP_WORDS.has(word)),
+  );
   const leftNames = namedWords(left);
   const rightNames = namedWords(right);
-  return [...leftNames].filter((name) => rightNames.has(name)).length >= 2;
+  const shared = [...leftNames].filter((name) => rightNames.has(name)).length;
+  const tokens = (title: string) => new Set(titleTokens(title).filter((word) => !COMMON_TITLE_WORDS.has(word)));
+  const a = tokens(left);
+  const b = tokens(right);
+  const intersection = [...a].filter((word) => b.has(word)).length;
+  const union = new Set([...a, ...b]).size;
+  return { shared, jaccard: union ? intersection / union : 0 };
 }
 
-function sameLeadershipChange(left: string, right: string) {
-  return (
-    leadershipChangeTokens(left) &&
-    leadershipChangeTokens(right) &&
-    hasSharedNamedEntities(left, right)
-  );
+export function sameNamedEvent(left: string, right: string) {
+  const match = sharedEntitySimilarity(left, right);
+  return match.shared >= 2 && match.jaccard >= 0.35;
 }
 
 export function findMatchingStory(
@@ -147,7 +149,7 @@ export function findMatchingStory(
     if (candidate.status === "published") continue;
     if (new Date(candidate.first_seen_at).getTime() < cutoff) continue;
     if (candidate.title_fingerprint === fingerprint) return candidate;
-    if (sameLeadershipChange(title, candidate.headline)) return candidate;
+    if (sameNamedEvent(title, candidate.headline)) return candidate;
 
     const score = titleSimilarity(title, candidate.headline);
     if (score > 0.84 && score > bestScore) {

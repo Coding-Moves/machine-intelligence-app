@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { collapseDuplicateStories } from "@/lib/magazine/dedupe";
 import { z } from "zod";
 import {
   createIssuePlan,
@@ -198,7 +199,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   }
 
   return {
-    stories: candidates.flatMap((story) => {
+    stories: collapseDuplicateStories(candidates.flatMap((story) => {
       const section = story.section;
       if (!section) return [];
       const facts = factsSchema.safeParse(story.key_facts);
@@ -218,7 +219,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
           imageCredit: imageCreditByStory.get(story.id),
         },
       ];
-    }),
+    })),
     eligibleStoryIds,
     skipped: (data ?? []).length - eligible.length,
   };
