@@ -13,7 +13,8 @@ export type RenderStory = PlanStory & {
 };
 
 const themeColors = {
-  ocean: { accent: "B32636", ink: "17243A", muted: "5E6878", paper: "F7F5F2" },
+  classic: { accent: "1E5AA8", ink: "1A2230", muted: "6B7F96", paper: "E9F1FB" },
+  ocean: { accent: "1676A0", ink: "17243A", muted: "5E6878", paper: "F1F8FC" },
   forest: { accent: "28735A", ink: "18372B", muted: "63766B", paper: "F5F8F5" },
   mono: { accent: "343A40", ink: "202428", muted: "697077", paper: "F7F7F6" },
 } as const;
@@ -166,9 +167,7 @@ function renderEditorPage(
   plan: IssuePlan,
   stories: RenderStory[],
 ) {
-  const state = approved
-    ? "\\textit{Reviewed by an editor}"
-    : "\\textcolor{red}{\\textbf{DRAFT -- NOT REVIEWED}}";
+  const state = approved ? "" : "{\\scriptsize\\color{muted}Draft, not yet reviewed by an editor}\\par";
   const body = note.trim()
     ? renderParagraphs(note)
     : "The editorial note has not been drafted yet.";
@@ -177,9 +176,9 @@ function renderEditorPage(
     "\\vspace{0pt}",
     "{\\color{accent}\\scriptsize\\bfseries EDITOR'S NOTE}\\par",
     "\\vspace{0.35em}",
-    "{\\Large\\bfseries Slowing down the news}\\par",
+    `{\\Large\\bfseries ${escapeTex(template.editorNoteTitle || "Editor’s note")}}\\par`,
     "\\vspace{0.15em}",
-    "{\\large\\itshape\\color{muted}\\ldots so we can think about it}\\par",
+    template.editorNoteSubtitle ? `{\\large\\itshape\\color{muted} ${escapeTex(template.editorNoteSubtitle)}}\\par` : "",
     "\\vspace{0.5em}",
     state,
     "\\par\\vspace{0.4em}",

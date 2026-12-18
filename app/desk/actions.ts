@@ -406,6 +406,8 @@ export async function saveDraftTemplateAction(formData: FormData) {
           .map((name) => name.trim())
           .filter(Boolean)
       : [],
+    editorNoteTitle: formData.get("editorNoteTitle") ?? "",
+    editorNoteSubtitle: formData.get("editorNoteSubtitle") ?? "",
     theme: formData.get("theme"),
     sections,
   });

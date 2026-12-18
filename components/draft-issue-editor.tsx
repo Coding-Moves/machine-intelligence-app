@@ -257,6 +257,13 @@ export function DraftIssueEditor({
               className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal"
             />
           </label>
+          {(["editorNoteTitle", "editorNoteSubtitle"] as const).map((field) => (
+            <label key={field} className="text-sm font-medium">
+              {field === "editorNoteTitle" ? "Editor note title" : "Editor note subtitle"}
+              <input name={field} maxLength={80} defaultValue={template[field]}
+                className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal" />
+            </label>
+          ))}
           <label className="text-sm font-medium sm:col-span-2">
             Back-cover note
             <textarea
@@ -304,6 +311,7 @@ export function DraftIssueEditor({
               defaultValue={template.theme}
               className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal"
             >
+              <option value="classic">Classic blue and red</option>
               <option value="ocean">Ocean blue</option>
               <option value="forest">Forest green</option>
               <option value="mono">Black and white</option>
