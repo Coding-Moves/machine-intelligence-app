@@ -45,6 +45,8 @@ jobs:
           root_file: latex/reference/may-2026.tex
           work_in_root_file_dir: true
           args: -pdf -file-line-error -halt-on-error -interaction=nonstopmode
+      - name: Copy the cover placeholder into smoke images
+        run: cp latex/reference/cover-placeholder.png latex/images/cover-placeholder.png
       - name: Compile the generated magazine template with special characters
         uses: xu-cheng/latex-action@v4
         with:

@@ -2,40 +2,50 @@
 \usepackage[a4paper,margin=1.75cm,headheight=22pt,footskip=24pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage{textcomp}
-\usepackage{xcolor}
-\usepackage{hyperref}
-\pdfstringdefDisableCommands{%
-  \def\ensuremath#1{#1}%
-  \def\mu{mu}%
-}
+\usepackage{lmodern,textcomp,xcolor}
+\usepackage{tikz}
+\usepackage[skins,breakable]{tcolorbox}
+\usepackage{adjustbox,graphicx,tabularx,colortbl,booktabs,longtable}
+\usepackage{multicol,needspace,enumitem,parskip,microtype}
 \usepackage{fancyhdr}
-\usepackage{enumitem}
-\usepackage{parskip}
-\usepackage{multicol}
-\usepackage{titlesec}
-\usepackage{tabularx}
-\usepackage{booktabs}
-\usepackage{microtype}
-\usepackage{graphicx}
-\usepackage{needspace}
+\usepackage{hyperref}
+\pdfstringdefDisableCommands{\def\ensuremath#1{#1}\def\mu{mu}}
 {{COLORS}}
 \hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\color{accent}\textbf{MI} \textbar\ Machine Intelligence}
-\fancyhead[R]{\small\color{muted}NFC IET Multan \textbar\ AI Department}
-\fancyfoot[C]{\small\color{accent}\textbf{\thepage}}
-\renewcommand{\headrulewidth}{0.5pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{accent}\leaders\hrule height \headrulewidth\hfill}}
-\titleformat{\section}{\Large\bfseries\color{accent}}{}{0pt}{}
-\titleformat{\subsection}{\large\bfseries\color{ink}}{}{0pt}{}
-\setlength{\parskip}{0.35\baselineskip}
+\fancyhead[L]{\small\color{navy}\textbf{MI} \textbar\ Machine Intelligence}
+\fancyhead[R]{\scriptsize\itshape\color{accent}\nouppercase{\rightmark}}
+\fancyfoot[C]{\small\color{navy}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parskip}{0.45\baselineskip}
 \setlength{\emergencystretch}{2em}
-\linespread{1.04}
 \setlength{\columnsep}{16pt}
+\setlength{\LTpre}{4pt}
+\setlength{\LTpost}{6pt}
 \setlist{leftmargin=1.3em,itemsep=2pt,topsep=3pt,parsep=0pt}
+% Page decorations stay in the page overlay and do not create extra pages.
+\newcommand{\MInavyPage}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[navy] (current page.south west) rectangle (current page.north east);
+    \fill[redaccent] (current page.south west) rectangle ([xshift=8mm]current page.north west);
+  \end{tikzpicture}}
+\newcommand{\MIframe}[2]{%
+  \IfFileExists{#1}{%
+    \begin{tcolorbox}[enhanced,boxrule=1pt,colframe=accent,colback=lightblue,
+      arc=3mm,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,
+      height=#2,fill overzoom image={#1}]\end{tcolorbox}}{}}
+\newcommand{\MIband}[2]{%
+  \Needspace{4\baselineskip}
+  \begin{tcolorbox}[enhanced,boxrule=0pt,arc=1mm,colback=navy,colframe=navy,
+      borderline west={3pt}{0pt}{redaccent},left=5mm,right=3mm,top=2mm,bottom=2mm]
+    {\color{white}\large\bfseries #1}\hfill
+    {\color{lightblue}\scriptsize #2\quad\hyperref[contents]{Back to contents}}
+  \end{tcolorbox}}
+\newcommand{\MIanalysis}[1]{%
+  \begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm,boxrule=0.5pt]
+  {\color{redaccent}\bfseries Why it matters for Pakistan}\par #1
+  \end{tcolorbox}}
 \begin{document}
 {{DOCUMENT}}
 \end{document}
