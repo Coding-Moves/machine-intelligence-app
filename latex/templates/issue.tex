@@ -31,6 +31,8 @@
     \fill[redaccent] (current page.south west) rectangle ([xshift=8mm]current page.north west);
   \end{tikzpicture}}
 \newsavebox{\MIimagebox}
+\newsavebox{\MIheightbox}
+\newlength{\MIhalfheight}
 \newsavebox{\MItocbox}
 \colorlet{coverlight}{accent!35!white}
 \newcommand{\MIcoverPage}{%
@@ -49,14 +51,19 @@
 \newcommand{\MIframe}[2]{%
   \IfFileExists{#1}{%
     \sbox{\MIimagebox}{\includegraphics{#1}}%
-    \pgfmathsetlengthmacro{\MIimagewidth}{max(\linewidth,#2*\wd\MIimagebox/\ht\MIimagebox)}%
-    \pgfmathsetlengthmacro{\MIhalfheight}{#2/2}%
+    \sbox{\MIheightbox}{\resizebox*{!}{#2}{\usebox{\MIimagebox}}}%
+    \ifdim\wd\MIheightbox>\linewidth
+      \def\MIgraphic{\usebox{\MIheightbox}}%
+    \else
+      \def\MIgraphic{\resizebox{\linewidth}{!}{\usebox{\MIimagebox}}}%
+    \fi
+    \setlength{\MIhalfheight}{\dimexpr#2/2\relax}%
     \begin{tcolorbox}[enhanced,boxrule=1pt,colframe=accent,colback=lightblue,
       arc=3mm,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt]
       \begin{tikzpicture}
         \clip (0,0) rectangle (\linewidth,#2);
         \node[inner sep=0pt] at (0.5\linewidth,\MIhalfheight)
-          {\includegraphics[width=\MIimagewidth]{#1}};
+          {\MIgraphic};
       \end{tikzpicture}
     \end{tcolorbox}}{}}
 \newcommand{\MIband}[2]{%
