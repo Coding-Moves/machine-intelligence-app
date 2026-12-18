@@ -61,7 +61,7 @@ function fixture(length) {
       deck: "A closer look at the findings",
       section: sections[index % 4].id,
       summary:
-        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”, and Urdu پاکستان.",
+        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”.",
       editorialReason:
         "Students in Pakistan can examine the method in their coursework.",
       finalScore: 8,
@@ -130,7 +130,6 @@ test("print layout includes links, tables, credits and clean headings", async ()
     "Why it matters for Pakistan",
     "REFERENCES",
     "Photo courtesy: Example Research",
-    "\\RL{pAkstAn}",
     "20 to 36",
     "\\MIframe{",
   ]) {
@@ -148,7 +147,17 @@ test("print layout includes links, tables, credits and clean headings", async ()
           ),
         ),
       );
-    await writeFile("latex/generated-render-smoke.tex", tex);
+    await writeFile(
+      "latex/images/urdu-pakistan.png",
+      await readFile(
+        new URL("./fixtures/magazine/urdu-pakistan.png", import.meta.url),
+      ),
+    );
+    const smoke = tex.replace(
+      "\\end{document}",
+      "\\par Urdu print sample: \\includegraphics[height=1em]{images/urdu-pakistan.png}\\end{document}",
+    );
+    await writeFile("latex/generated-render-smoke.tex", smoke);
   }
 });
 

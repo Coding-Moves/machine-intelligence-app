@@ -101,39 +101,8 @@ export function escapeTex(value: string) {
   const escaped = normalized
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
     .replace(/[\\&%$#_{}~^]/g, (character) => replacements[character]);
-  const mathEscaped = escaped.replace(
+  return escaped.replace(
     /[αβγδεϵζηθϑικλμµνξοπϖρϱσςτυφϕχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ≤≥≈≠×÷±∓∞∑∏∂∇∈∉∝→←↔⇒⇐⇔°]/g,
     (character) => unicodeMathReplacements[character],
   );
-  // Translate the supported Arabic-script letters into ArabTeX input.
-  const arabtexLetters: Record<string, string> = {
-    ا: "A",
-    ب: "b",
-    پ: "p",
-    ت: "t",
-    د: "d",
-    ر: "r",
-    ز: "z",
-    س: "s",
-    ش: "^s",
-    ف: "f",
-    ق: "q",
-    ک: "k",
-    ك: "k",
-    گ: "g",
-    ل: "l",
-    م: "m",
-    ن: "n",
-    و: "w",
-    ی: "y",
-    ي: "y",
-    ہ: "h",
-    ه: "h",
-  };
-  return mathEscaped.replace(/[\u0600-\u06ff]+/gu, (script) => {
-    const letters = [...script].map((letter) => arabtexLetters[letter]);
-    return letters.every((letter) => letter !== undefined)
-      ? `\\RL{${letters.join("")}}`
-      : script;
-  });
 }
