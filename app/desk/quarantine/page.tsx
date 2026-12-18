@@ -12,7 +12,11 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-export default async function QuarantinePage({ searchParams }: { searchParams: Promise<PageParams> }) {
+export default async function QuarantinePage({
+  searchParams,
+}: {
+  searchParams: Promise<PageParams>;
+}) {
   const params = await searchParams;
   const paging = pagination(params);
   await requireEditor();
@@ -21,7 +25,9 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
     .from("stories")
     .select("id, headline, summary, reject_reason", { count: "exact" })
     .eq("status", "rejected")
-    .order("last_updated_at", { ascending: false }).order("id").range(paging.from, paging.to);
+    .order("last_updated_at", { ascending: false })
+    .order("id")
+    .range(paging.from, paging.to);
   if (error) throw new Error("Could not load rejected stories.");
   const stories: QuarantinedStory[] = (data ?? []).map((story) => ({
     id: story.id,
@@ -40,7 +46,12 @@ export default async function QuarantinePage({ searchParams }: { searchParams: P
       <div className="mt-10">
         <QuarantineBoard stories={stories} />
       </div>
-      <Pagination path="/desk/quarantine" params={params} {...paging} total={count ?? 0} />
+      <Pagination
+        path="/desk/quarantine"
+        params={params}
+        {...paging}
+        total={count ?? 0}
+      />
     </Section>
   );
 }

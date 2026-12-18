@@ -20,21 +20,18 @@ export const metadata: Metadata = {
     default: siteCopy.seo.title,
     template: "%s | " + magazine.name,
   },
-  description:
-    siteCopy.seo.description,
+  description: siteCopy.seo.description,
   applicationName: magazine.name,
   openGraph: {
     type: "website",
     siteName: magazine.name,
     title: siteCopy.seo.title,
-    description:
-      siteCopy.seo.description,
+    description: siteCopy.seo.description,
   },
   twitter: {
     card: "summary_large_image",
     title: siteCopy.seo.title,
-    description:
-      siteCopy.seo.description,
+    description: siteCopy.seo.description,
   },
 };
 

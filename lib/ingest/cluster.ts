@@ -100,29 +100,20 @@ function titleSimilarity(left: string, right: string) {
   return union === 0 ? 0 : intersection / union;
 }
 
-function leadershipChangeTokens(title: string) {
-  const tokens = titleTokens(title);
-  const leadership = tokens.some((token) =>
-    ["ceo", "chief", "executive", "leadership", "president"].includes(
-      token,
-    ),
-  );
-  // Only use a specific reinstatement event marker here. Generic terms such
-  // as "return" also appear in follow-up market stories about the same event.
-  const change = tokens.some((token) => /^reinstat/.test(token));
-  return leadership && change;
-}
-
 export function sharedEntitySimilarity(left: string, right: string) {
-  const namedWords = (title: string) => new Set(
-    (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
-      .map((word) => word.toLocaleLowerCase("en"))
-      .filter((word) => !COMMON_TITLE_WORDS.has(word) && !STOP_WORDS.has(word)),
-  );
+  const namedWords = (title: string) =>
+    new Set(
+      (title.match(/\b[A-Z][\p{L}\p{N}]{2,}\b/gu) ?? [])
+        .map((word) => word.toLocaleLowerCase("en"))
+        .filter(
+          (word) => !COMMON_TITLE_WORDS.has(word) && !STOP_WORDS.has(word),
+        ),
+    );
   const leftNames = namedWords(left);
   const rightNames = namedWords(right);
   const shared = [...leftNames].filter((name) => rightNames.has(name)).length;
-  const tokens = (title: string) => new Set(titleTokens(title).filter((word) => !COMMON_TITLE_WORDS.has(word)));
+  const tokens = (title: string) =>
+    new Set(titleTokens(title).filter((word) => !COMMON_TITLE_WORDS.has(word)));
   const a = tokens(left);
   const b = tokens(right);
   const intersection = [...a].filter((word) => b.has(word)).length;

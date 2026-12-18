@@ -13,7 +13,11 @@ export const metadata: Metadata = {
   description: siteCopy.issues.description,
 };
 
-export default async function IssuesPage({ searchParams }: { searchParams: Promise<PageParams> }) {
+export default async function IssuesPage({
+  searchParams,
+}: {
+  searchParams: Promise<PageParams>;
+}) {
   const params = await searchParams;
   const paging = pagination(params);
   const { issues, total } = await getIssuesPage(paging.from, paging.to);

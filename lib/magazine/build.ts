@@ -199,27 +199,29 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   }
 
   return {
-    stories: collapseDuplicateStories(candidates.flatMap((story) => {
-      const section = story.section;
-      if (!section) return [];
-      const facts = factsSchema.safeParse(story.key_facts);
-      return [
-        {
-          id: story.id,
-          headline: story.headline,
-          summary: story.summary ?? "",
-          deck: story.deck,
-          editorialReason: story.editorial_reason,
-          section,
-          finalScore: Number(story.final_score ?? 0),
-          firstSeenAt: story.first_seen_at,
-          keyFacts: facts.success ? facts.data : [],
-          sources: articlesByStory.get(story.id) ?? [],
-          imagePath: imagePathByStory.get(story.id),
-          imageCredit: imageCreditByStory.get(story.id),
-        },
-      ];
-    })),
+    stories: collapseDuplicateStories(
+      candidates.flatMap((story) => {
+        const section = story.section;
+        if (!section) return [];
+        const facts = factsSchema.safeParse(story.key_facts);
+        return [
+          {
+            id: story.id,
+            headline: story.headline,
+            summary: story.summary ?? "",
+            deck: story.deck,
+            editorialReason: story.editorial_reason,
+            section,
+            finalScore: Number(story.final_score ?? 0),
+            firstSeenAt: story.first_seen_at,
+            keyFacts: facts.success ? facts.data : [],
+            sources: articlesByStory.get(story.id) ?? [],
+            imagePath: imagePathByStory.get(story.id),
+            imageCredit: imageCreditByStory.get(story.id),
+          },
+        ];
+      }),
+    ),
     eligibleStoryIds,
     skipped: (data ?? []).length - eligible.length,
   };

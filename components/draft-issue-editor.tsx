@@ -259,9 +259,15 @@ export function DraftIssueEditor({
           </label>
           {(["editorNoteTitle", "editorNoteSubtitle"] as const).map((field) => (
             <label key={field} className="text-sm font-medium">
-              {field === "editorNoteTitle" ? "Editor note title" : "Editor note subtitle"}
-              <input name={field} maxLength={80} defaultValue={template[field]}
-                className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal" />
+              {field === "editorNoteTitle"
+                ? "Editor note title"
+                : "Editor note subtitle"}
+              <input
+                name={field}
+                maxLength={80}
+                defaultValue={template[field]}
+                className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal"
+              />
             </label>
           ))}
           <label className="text-sm font-medium sm:col-span-2">

@@ -12,17 +12,28 @@ import { siteCopy } from "@/content/site";
 
 export const dynamic = "force-dynamic";
 
-export default async function ImagesPage({ searchParams }: { searchParams: Promise<PageParams> }) {
+export default async function ImagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<PageParams>;
+}) {
   const params = await searchParams;
   const paging = pagination(params);
   await requireEditor();
   const admin = createSupabaseAdminClient();
-  const { data: rows, error, count } = await admin
+  const {
+    data: rows,
+    error,
+    count,
+  } = await admin
     .from("images")
-    .select("id, story_id, storage_path, credit, approved, created_at", { count: "exact" })
+    .select("id, story_id, storage_path, credit, approved, created_at", {
+      count: "exact",
+    })
     .eq("license", "own")
     .order("created_at", { ascending: false })
-    .order("id").range(paging.from, paging.to);
+    .order("id")
+    .range(paging.from, paging.to);
   if (error) throw new Error("Could not load magazine illustrations.");
 
   const storyIds = [
@@ -147,7 +158,12 @@ export default async function ImagesPage({ searchParams }: { searchParams: Promi
           </div>
         )}
       </div>
-      <Pagination path="/desk/images" params={params} {...paging} total={count ?? 0} />
+      <Pagination
+        path="/desk/images"
+        params={params}
+        {...paging}
+        total={count ?? 0}
+      />
     </Section>
   );
 }

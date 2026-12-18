@@ -14,17 +14,54 @@ export type RenderStory = PlanStory & {
 };
 
 const themes = {
-  classic: { navy: "0C2D5E", accent: "1E5AA8", lightblue: "E9F1FB", redaccent: "C8202F", lightred: "FDEEF0", ink: "1A2230", muted: "6B7F96" },
-  ocean: { navy: "123C58", accent: "1676A0", lightblue: "E7F5FA", redaccent: "A83B42", lightred: "FCEFF0", ink: "17243A", muted: "5E6878" },
-  forest: { navy: "18372B", accent: "28735A", lightblue: "E8F3EC", redaccent: "A83B42", lightred: "FCEFF0", ink: "18372B", muted: "63766B" },
-  mono: { navy: "252A30", accent: "343A40", lightblue: "EFF0F1", redaccent: "525960", lightred: "F2F2F2", ink: "202428", muted: "697077" },
+  classic: {
+    navy: "0C2D5E",
+    accent: "1E5AA8",
+    lightblue: "E9F1FB",
+    redaccent: "C8202F",
+    lightred: "FDEEF0",
+    ink: "1A2230",
+    muted: "6B7F96",
+  },
+  ocean: {
+    navy: "123C58",
+    accent: "1676A0",
+    lightblue: "E7F5FA",
+    redaccent: "A83B42",
+    lightred: "FCEFF0",
+    ink: "17243A",
+    muted: "5E6878",
+  },
+  forest: {
+    navy: "18372B",
+    accent: "28735A",
+    lightblue: "E8F3EC",
+    redaccent: "A83B42",
+    lightred: "FCEFF0",
+    ink: "18372B",
+    muted: "63766B",
+  },
+  mono: {
+    navy: "252A30",
+    accent: "343A40",
+    lightblue: "EFF0F1",
+    redaccent: "525960",
+    lightred: "F2F2F2",
+    ink: "202428",
+    muted: "697077",
+  },
 } as const;
 
 const tex = (value: string) => escapeRawTex(normalizeEditorialText(value));
 const headlineTex = (value: string) => tex(value.replace(/\?\s*$/, ""));
 
 function paragraphs(value: string) {
-  return value.trim().split(/\n\s*\n/).map((p) => tex(p.replace(/\s*\n\s*/g, " "))).filter(Boolean).join("\n\n\\par\n\n");
+  return value
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => tex(p.replace(/\s*\n\s*/g, " ")))
+    .filter(Boolean)
+    .join("\n\n\\par\n\n");
 }
 
 function safeHref(raw: string) {
@@ -40,7 +77,9 @@ function safeHref(raw: string) {
 }
 
 function imagePath(story?: RenderStory) {
-  return story?.imagePath && isMagazineImagePath(story.imagePath) ? story.imagePath : null;
+  return story?.imagePath && isMagazineImagePath(story.imagePath)
+    ? story.imagePath
+    : null;
 }
 
 function image(story: RenderStory, height: string) {
@@ -49,7 +88,11 @@ function image(story: RenderStory, height: string) {
   return `\\MIframe{${path}}{${height}}\n{\\raggedleft\\scriptsize\\color{muted}${tex(story.imageCredit || "Illustration: AI-generated")}\\par}`;
 }
 
-function orderedStories(plan: IssuePlan, stories: RenderStory[], template: MagazineTemplate) {
+function orderedStories(
+  plan: IssuePlan,
+  stories: RenderStory[],
+  template: MagazineTemplate,
+) {
   const byId = new Map(stories.map((story) => [story.id, story]));
   return sortPlanItems(plan.items, template.sections).flatMap((item) => {
     const story = byId.get(item.storyId);
@@ -57,8 +100,14 @@ function orderedStories(plan: IssuePlan, stories: RenderStory[], template: Magaz
   });
 }
 
-function cover(template: MagazineTemplate, title: string, entries: ReturnType<typeof orderedStories>) {
-  const highlights = entries.filter((entry) => entry.presentation === "feature").slice(0, 6);
+function cover(
+  template: MagazineTemplate,
+  title: string,
+  entries: ReturnType<typeof orderedStories>,
+) {
+  const highlights = entries
+    .filter((entry) => entry.presentation === "feature")
+    .slice(0, 6);
   const hero = highlights.find((entry) => imagePath(entry.story))?.story;
   const path = imagePath(hero) || "images/cover-placeholder.png";
   const [firstWord, ...rest] = template.publicationName.split(/\s+/);
@@ -69,7 +118,9 @@ function cover(template: MagazineTemplate, title: string, entries: ReturnType<ty
     `{\\color{lightblue}\\scriptsize ${tex(title.toLocaleUpperCase())}}\\par`,
     "\\vspace{0.35cm}",
     `{\\color{white}\\fontsize{34}{38}\\selectfont\\bfseries ${tex(firstWord)}\\par}`,
-    secondLine ? `{\\color{lightblue}\\fontsize{34}{38}\\selectfont\\bfseries ${tex(secondLine)}\\par}` : "",
+    secondLine
+      ? `{\\color{lightblue}\\fontsize{34}{38}\\selectfont\\bfseries ${tex(secondLine)}\\par}`
+      : "",
     `{\\color{white}\\itshape ${tex(template.coverSubtitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize ${tex(template.coverTagline)}\\par}`,
     "\\vspace{0.25cm}",
@@ -77,7 +128,10 @@ function cover(template: MagazineTemplate, title: string, entries: ReturnType<ty
     "\\vspace{0.2cm}",
     "\\begin{tcolorbox}[colback=white,colframe=lightblue,arc=2mm,boxrule=0.5pt]",
     "{\\color{redaccent}\\scriptsize\\bfseries IN THIS ISSUE}\\par",
-    ...highlights.map(({ story, section }) => `{\\scriptsize\\textcolor{accent}{\\bfseries ${tex(template.sections.find((s) => s.id === section)?.label || section)}:} \\hyperref[story-${story.id}]{${headlineTex(story.headline)}}}\\par`),
+    ...highlights.map(
+      ({ story, section }) =>
+        `{\\scriptsize\\textcolor{accent}{\\bfseries ${tex(template.sections.find((s) => s.id === section)?.label || section)}:} \\hyperref[story-${story.id}]{${headlineTex(story.headline)}}}\\par`,
+    ),
     "\\end{tcolorbox}",
     `{\\color{lightblue}\\scriptsize Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
@@ -86,10 +140,15 @@ function cover(template: MagazineTemplate, title: string, entries: ReturnType<ty
     "{\\centering\\color{white}\\small Department of Artificial Intelligence / NFC Institute of Engineering & Technology, Multan\\par}",
     "\\end{tcolorbox}",
     "\\clearpage",
-  ].join("\n").replace("Engineering & Technology", "Engineering \\& Technology");
+  ]
+    .join("\n")
+    .replace("Engineering & Technology", "Engineering \\& Technology");
 }
 
-function contents(entries: ReturnType<typeof orderedStories>, template: MagazineTemplate) {
+function contents(
+  entries: ReturnType<typeof orderedStories>,
+  template: MagazineTemplate,
+) {
   return [
     "{\\color{accent}\\small\\bfseries CONTENTS}\\par",
     "\\phantomsection\\label{contents}",
@@ -100,19 +159,35 @@ function contents(entries: ReturnType<typeof orderedStories>, template: Magazine
       if (!items.length) return [];
       return [
         `{\\color{accent}\\bfseries ${tex(section.label.toUpperCase())}}\\par`,
-        ...items.map(({ story }) => `\\noindent\\hyperref[story-${story.id}]{${headlineTex(story.headline)}}\\hfill{\\color{redaccent}\\pageref*{story-${story.id}}}\\par`),
+        ...items.map(
+          ({ story }) =>
+            `\\noindent\\hyperref[story-${story.id}]{${headlineTex(story.headline)}}\\hfill{\\color{redaccent}\\pageref*{story-${story.id}}}\\par`,
+        ),
       ];
     }),
     "\\hyperref[references]{References}\\hfill\\pageref{references}\\par",
   ].join("\n");
 }
 
-function editorPage(note: string, approved: boolean, template: MagazineTemplate, entries: ReturnType<typeof orderedStories>) {
+function editorPage(
+  note: string,
+  approved: boolean,
+  template: MagazineTemplate,
+  entries: ReturnType<typeof orderedStories>,
+) {
   const noteText = [
-    template.editorNoteTitle ? `{\\Large\\bfseries\\color{redaccent} ${tex(template.editorNoteTitle)}}\\par` : "",
-    template.editorNoteSubtitle ? `{\\itshape\\color{accent} ${tex(template.editorNoteSubtitle)}}\\par` : "",
-    approved ? "" : "{\\scriptsize\\color{muted}Draft, not yet reviewed by an editor}\\par",
-    note.trim() ? paragraphs(note) : "The editorial note has not been drafted yet.",
+    template.editorNoteTitle
+      ? `{\\Large\\bfseries\\color{redaccent} ${tex(template.editorNoteTitle)}}\\par`
+      : "",
+    template.editorNoteSubtitle
+      ? `{\\itshape\\color{accent} ${tex(template.editorNoteSubtitle)}}\\par`
+      : "",
+    approved
+      ? ""
+      : "{\\scriptsize\\color{muted}Draft, not yet reviewed by an editor}\\par",
+    note.trim()
+      ? paragraphs(note)
+      : "The editorial note has not been drafted yet.",
     `{\\small\\bfseries ${tex(template.supervisorName)}}\\par{\\small ${tex(template.supervisorTitle)}}\\par`,
   ].join("\n");
   const heading = [
@@ -120,15 +195,30 @@ function editorPage(note: string, approved: boolean, template: MagazineTemplate,
     "\\markright{Editor's note - NFC IET Multan, AI Department}",
   ].join("\n");
   if (entries.length <= 8 && note.length <= 700) {
-    return [heading, "\\noindent\\begin{minipage}[t]{0.54\\linewidth}\\vspace{0pt}", noteText,
+    return [
+      heading,
+      "\\noindent\\begin{minipage}[t]{0.54\\linewidth}\\vspace{0pt}",
+      noteText,
       "\\end{minipage}\\hfill\\begin{minipage}[t]{0.42\\linewidth}\\vspace{0pt}",
-      contents(entries, template), "\\end{minipage}\\clearpage"].join("\n");
+      contents(entries, template),
+      "\\end{minipage}\\clearpage",
+    ].join("\n");
   }
-  return [heading, noteText, "\\clearpage", "\\MIband{CONTENTS}{Issue guide}",
-    "\\begin{multicols}{2}", contents(entries, template), "\\end{multicols}\\clearpage"].join("\n");
+  return [
+    heading,
+    noteText,
+    "\\clearpage",
+    "\\MIband{CONTENTS}{Issue guide}",
+    "\\begin{multicols}{2}",
+    contents(entries, template),
+    "\\end{multicols}\\clearpage",
+  ].join("\n");
 }
 
-function glance(entries: ReturnType<typeof orderedStories>, template: MagazineTemplate) {
+function glance(
+  entries: ReturnType<typeof orderedStories>,
+  template: MagazineTemplate,
+) {
   return [
     "\\MIband{AT A GLANCE}{The issue in numbers}",
     "\\phantomsection\\label{at-a-glance}",
@@ -136,7 +226,8 @@ function glance(entries: ReturnType<typeof orderedStories>, template: MagazineTe
     "\\rowcolor{navy}\\color{white}Section & \\color{white}What & \\color{white}Number \\\\ \\endhead",
     ...entries.map(({ story, section }, index) => {
       const fact = story.keyFacts[0];
-      const label = template.sections.find((s) => s.id === section)?.label || section;
+      const label =
+        template.sections.find((s) => s.id === section)?.label || section;
       return `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(label)} & \\hyperref[story-${story.id}]{${tex(fact?.label || story.headline)}} & ${tex(fact?.value || "See story")} \\\\`;
     }),
     "\\end{longtable}\\clearpage",
@@ -150,16 +241,25 @@ function factTable(story: RenderStory) {
     return href ? [`\\href{${href}}{${tex(source.name)}}`] : [];
   });
   return [
-    facts.length ? [
-      "\\begin{tcolorbox}[breakable,colback=white,colframe=accent,arc=1mm,boxrule=0.5pt]",
-      "{\\color{navy}\\bfseries At a glance}\\par\\textcolor{redaccent}{\\rule{\\linewidth}{1pt}}",
-      "\\begin{tabularx}{\\linewidth}{>{\\bfseries}p{0.27\\linewidth}X}",
-      ...facts.map((fact, index) => `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(fact.label)} & ${tex(fact.value)} \\\\`),
-      "\\end{tabularx}",
-      "\\end{tcolorbox}",
-    ].join("\n") : "",
-    sources.length ? `{\\scriptsize Read the original: ${sources.join(" \\textbar\\ ")}\\par}` : "",
-  ].filter(Boolean).join("\n");
+    facts.length
+      ? [
+          "\\begin{tcolorbox}[breakable,colback=white,colframe=accent,arc=1mm,boxrule=0.5pt]",
+          "{\\color{navy}\\bfseries At a glance}\\par\\textcolor{redaccent}{\\rule{\\linewidth}{1pt}}",
+          "\\begin{tabularx}{\\linewidth}{>{\\bfseries}p{0.27\\linewidth}X}",
+          ...facts.map(
+            (fact, index) =>
+              `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(fact.label)} & ${tex(fact.value)} \\\\`,
+          ),
+          "\\end{tabularx}",
+          "\\end{tcolorbox}",
+        ].join("\n")
+      : "",
+    sources.length
+      ? `{\\scriptsize Read the original: ${sources.join(" \\textbar\\ ")}\\par}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function storyText(story: RenderStory, presentation: string) {
@@ -178,26 +278,40 @@ function storyText(story: RenderStory, presentation: string) {
     "\\end{multicols}",
     factTable(story),
     "\\par\\smallskip",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
-function references(entries: ReturnType<typeof orderedStories>, template: MagazineTemplate) {
+function references(
+  entries: ReturnType<typeof orderedStories>,
+  template: MagazineTemplate,
+) {
   return [
     "\\clearpage\\MIband{REFERENCES}{Sources and further reading}\\phantomsection\\label{references}",
     ...template.sections.flatMap((section) => {
-      const rows = entries.filter((entry) => entry.section === section.id).flatMap(({ story }) =>
-        story.sources.flatMap((source) => {
-          const href = safeHref(source.url);
-          if (!href) return [];
-          const printed = source.url.split(/(?<=[/.?&=])/).map(tex).join("\\allowbreak{}");
-          return [`${headlineTex(story.headline)} & \\href{${href}}{${tex(source.name)}}\\par{\\scriptsize ${printed}} \\\\`];
-        }));
+      const rows = entries
+        .filter((entry) => entry.section === section.id)
+        .flatMap(({ story }) =>
+          story.sources.flatMap((source) => {
+            const href = safeHref(source.url);
+            if (!href) return [];
+            const printed = source.url
+              .split(/(?<=[/.?&=])/)
+              .map(tex)
+              .join("\\allowbreak{}");
+            return [
+              `${headlineTex(story.headline)} & \\href{${href}}{${tex(source.name)}}\\par{\\scriptsize ${printed}} \\\\`,
+            ];
+          }),
+        );
       if (!rows.length) return [];
       return [
         `{\\color{navy}\\large\\bfseries ${tex(section.label)}}\\par`,
         "\\begin{longtable}{p{0.40\\linewidth}p{0.52\\linewidth}}",
         "\\rowcolor{navy}\\color{white}Story & \\color{white}Source \\\\ \\endhead",
-        ...rows, "\\end{longtable}",
+        ...rows,
+        "\\end{longtable}",
       ];
     }),
   ].join("\n");
@@ -229,7 +343,10 @@ export async function renderMagazineTex(input: {
   editorNote: string;
   editorNoteApproved: boolean;
 }) {
-  const file = await readFile(join(process.cwd(), "latex/templates/issue.tex"), "utf8");
+  const file = await readFile(
+    join(process.cwd(), "latex/templates/issue.tex"),
+    "utf8",
+  );
   const entries = orderedStories(input.plan, input.stories, input.template);
   const sections = input.template.sections.flatMap((section) => {
     const items = entries.filter((entry) => entry.section === section.id);
@@ -241,26 +358,44 @@ export async function renderMagazineTex(input: {
       "\\clearpage",
       `\\markright{${tex(header)}}`,
       `\\MIband{${tex(section.label.toUpperCase())}}{Issue section}`,
-      ...normal.map(({ story, presentation }) => storyText(story, presentation)),
-      briefs.length ? [
-        "\\begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm]",
-        "{\\color{redaccent}\\bfseries In brief}\\par",
-        ...briefs.map(({ story }) => [
-          `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
-          story.deck ? `{\\itshape\\color{accent} ${tex(story.deck)}}\\par` : "",
-          paragraphs(story.summary), factTable(story),
-        ].join("\n")),
-        "\\end{tcolorbox}",
-      ].join("\n") : "",
+      ...normal.map(({ story, presentation }) =>
+        storyText(story, presentation),
+      ),
+      briefs.length
+        ? [
+            "\\begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm]",
+            "{\\color{redaccent}\\bfseries In brief}\\par",
+            ...briefs.map(({ story }) =>
+              [
+                `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
+                story.deck
+                  ? `{\\itshape\\color{accent} ${tex(story.deck)}}\\par`
+                  : "",
+                paragraphs(story.summary),
+                factTable(story),
+              ].join("\n"),
+            ),
+            "\\end{tcolorbox}",
+          ].join("\n")
+        : "",
     ];
   });
   const document = [
     `\\hypersetup{pdftitle={${tex(input.title)}},pdfauthor={${tex(input.template.supervisorName)}}}`,
     cover(input.template, input.title, entries),
-    editorPage(input.editorNote, input.editorNoteApproved, input.template, entries),
-    glance(entries, input.template), ...sections,
-    references(entries, input.template), backCover(input.template, input.title),
+    editorPage(
+      input.editorNote,
+      input.editorNoteApproved,
+      input.template,
+      entries,
+    ),
+    glance(entries, input.template),
+    ...sections,
+    references(entries, input.template),
+    backCover(input.template, input.title),
   ].join("\n\n");
-  const colors = Object.entries(themes[input.template.theme]).map(([name, hex]) => `\\definecolor{${name}}{HTML}{${hex}}`).join("\n");
+  const colors = Object.entries(themes[input.template.theme])
+    .map(([name, hex]) => `\\definecolor{${name}}{HTML}{${hex}}`)
+    .join("\n");
   return file.replace("{{COLORS}}", colors).replace("{{DOCUMENT}}", document);
 }

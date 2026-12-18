@@ -103,25 +103,28 @@ async function generateStory(
     ),
   ].join("\n\n");
   for (let attempt = 0; attempt < 2; attempt += 1) {
-  const response = await ai.models.generateContent({
-    model,
-    contents: prompt + (attempt ? "\nRewrite the headline and deck as statements." : ""),
-    config: {
-      responseMimeType: "application/json",
-      responseJsonSchema: outputJsonSchema,
-      temperature: 0.1,
-      maxOutputTokens: 4096,
-    },
-  });
-  if (!response.text)
-    throw new Error("Gemini returned an empty story summary.");
-  const story = generatedStorySchema.parse(JSON.parse(response.text));
-  if (story.keyFacts.some((fact) => fact.articleIndex >= articles.length)) {
-    throw new Error(
-      "Gemini referred to a source article that was not provided.",
-    );
-  }
-  if (isStatementHeadline(story.headline) && isStatementHeadline(story.deck)) return story;
+    const response = await ai.models.generateContent({
+      model,
+      contents:
+        prompt +
+        (attempt ? "\nRewrite the headline and deck as statements." : ""),
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: outputJsonSchema,
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+      },
+    });
+    if (!response.text)
+      throw new Error("Gemini returned an empty story summary.");
+    const story = generatedStorySchema.parse(JSON.parse(response.text));
+    if (story.keyFacts.some((fact) => fact.articleIndex >= articles.length)) {
+      throw new Error(
+        "Gemini referred to a source article that was not provided.",
+      );
+    }
+    if (isStatementHeadline(story.headline) && isStatementHeadline(story.deck))
+      return story;
   }
   throw new Error("The generated headline or deck is a question.");
 }
