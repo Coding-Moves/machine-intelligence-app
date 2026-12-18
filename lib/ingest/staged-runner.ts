@@ -31,6 +31,12 @@ export async function runStagedIngest() {
           stage,
           offset,
           forceBuild: newArticles + enrichedStories + generatedImages > 0,
+          itemLimit:
+            stage === "enrich"
+              ? 50 - enrichedStories
+              : stage === "illustrate"
+                ? 2 - generatedImages
+                : undefined,
         });
       } catch (error) {
         if (
@@ -61,6 +67,18 @@ export async function runStagedIngest() {
         break;
       }
       if (!result.remaining) break;
+      if (
+        (stage === "enrich" && enrichedStories >= 50) ||
+        (stage === "illustrate" && generatedImages >= 2)
+      ) {
+        partial = true;
+        warnings.push({
+          source: stage,
+          message:
+            "The per-run AI limit was reached. Remaining work will continue on the next scheduled run.",
+        });
+        break;
+      }
       if (stage === "collect") {
         if (result.nextOffset === offset && result.newArticles === 0) {
           partial = true;

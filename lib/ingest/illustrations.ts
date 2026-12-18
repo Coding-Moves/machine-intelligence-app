@@ -59,17 +59,19 @@ async function createIllustration(
 export async function generateMissingStoryIllustrations(
   admin: AdminClient,
   canStart: () => boolean = () => true,
+  limit = MAX_ILLUSTRATIONS_PER_RUN,
 ) {
   const { GEMINI_API_KEY } = getServerEnv();
   if (!GEMINI_API_KEY) {
     return { generatedImages: 0, imageWarning: null, remaining: 0 };
   }
 
+  const batchSize = Math.max(1, Math.min(MAX_ILLUSTRATIONS_PER_RUN, limit));
   const waiting: { id: string; headline: string; summary: string }[] = [];
   const pageSize = 100;
   let offset = 0;
   let scanComplete = false;
-  while (waiting.length <= MAX_ILLUSTRATIONS_PER_RUN && canStart()) {
+  while (waiting.length <= batchSize && canStart()) {
     const { data: candidates, error } = await admin
       .from("stories")
       .select("id, headline, summary")
@@ -113,7 +115,7 @@ export async function generateMissingStoryIllustrations(
           headline: story.headline,
           summary: story.summary,
         });
-        if (waiting.length > MAX_ILLUSTRATIONS_PER_RUN) break;
+        if (waiting.length > batchSize) break;
       }
     }
     offset += candidates.length;
@@ -126,7 +128,7 @@ export async function generateMissingStoryIllustrations(
   const ai = new GoogleGenAI(createIllustrationClientConfig(GEMINI_API_KEY));
   let generatedImages = 0;
   const warnings: string[] = [];
-  for (const story of waiting.slice(0, MAX_ILLUSTRATIONS_PER_RUN)) {
+  for (const story of waiting.slice(0, batchSize)) {
     if (!canStart()) break;
     try {
       await createIllustration(ai, admin, story);

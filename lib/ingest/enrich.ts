@@ -132,6 +132,7 @@ async function generateStory(
 export async function enrichPendingStories(
   admin: AdminClient,
   canStart: () => boolean = () => true,
+  limit = MAX_STORIES_PER_RUN,
 ) {
   const { GEMINI_API_KEY, WRITER_MODEL } = getServerEnv();
   if (!GEMINI_API_KEY) {
@@ -148,7 +149,7 @@ export async function enrichPendingStories(
     .eq("status", "candidate")
     .eq("needs_reprocess", true)
     .order("first_seen_at", { ascending: true })
-    .limit(MAX_STORIES_PER_RUN);
+    .limit(Math.max(1, Math.min(MAX_STORIES_PER_RUN, limit)));
   if (pendingError)
     throw new Error("Could not find pending stories for AI review.");
 

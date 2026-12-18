@@ -73,6 +73,7 @@ export async function runIngest(options?: {
   stage: IngestStage;
   offset?: number;
   forceBuild?: boolean;
+  itemLimit?: number;
 }) {
   const stage = options?.stage;
   const budget = createStageBudget();
@@ -323,6 +324,7 @@ export async function runIngest(options?: {
         const enriched = await enrichPendingStories(
           supabase,
           stage ? budget.canStart : undefined,
+          options?.itemLimit,
         );
         enrichedStories = enriched.enrichedStories;
         if (enrichedStories > 0) issueStoriesChanged = true;
@@ -339,6 +341,7 @@ export async function runIngest(options?: {
         const illustrations = await generateMissingStoryIllustrations(
           supabase,
           stage ? budget.canStart : undefined,
+          options?.itemLimit,
         );
         generatedImages = illustrations.generatedImages;
         illustrationRemaining = illustrations.remaining;
