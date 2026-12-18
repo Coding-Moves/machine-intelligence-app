@@ -154,8 +154,8 @@ test("print layout includes links, tables, credits and clean headings", async ()
       ),
     );
     const smoke = tex.replace(
-      "\\end{document}",
-      "\\par Urdu print sample: \\includegraphics[height=1em]{images/urdu-pakistan.png}\\end{document}",
+      "Dear reader, this issue explores computing research.",
+      "Dear reader, this issue explores computing research. \\includegraphics[height=1.2em]{images/urdu-pakistan.png}",
     );
     await writeFile("latex/generated-render-smoke.tex", smoke);
   }
