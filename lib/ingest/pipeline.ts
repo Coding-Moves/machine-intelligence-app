@@ -1,3 +1,4 @@
+import { processQueuedDraftRebuild } from "@/lib/magazine/rebuild-queue";
 import "server-only";
 
 import { z } from "zod";
@@ -365,6 +366,16 @@ export async function runIngest() {
           message: getErrorMessage(error),
         });
       }
+    }
+
+    // Recover requests if the web process stopped after accepting them.
+    try {
+      await processQueuedDraftRebuild(false);
+    } catch (error) {
+      warnings.push({
+        source: "Draft rebuild queue",
+        message: getErrorMessage(error),
+      });
     }
 
     const sourcesProcessed = countSuccessfulSources(sources, failedSourceIds);

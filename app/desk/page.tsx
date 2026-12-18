@@ -1,3 +1,5 @@
+import { DraftRebuildStatus } from "@/components/draft-rebuild-status";
+import { getDraftRebuildStatus } from "@/lib/magazine/rebuild-queue";
 import { z } from "zod";
 import { DraftIssueEditor } from "@/components/draft-issue-editor";
 import { Container } from "@/components/ui/container";
@@ -43,6 +45,7 @@ export default async function DraftPage() {
     );
   }
 
+  const rebuildState = await getDraftRebuildStatus();
   const admin = createSupabaseAdminClient();
   const emailSettings =
     access.editor.role === "admin" ? await getPublicationEmailSettings() : null;
@@ -120,6 +123,7 @@ export default async function DraftPage() {
 
       <Section contained={false} className="py-10 sm:py-14">
         <Container>
+          <DraftRebuildStatus key={rebuildState} initialState={rebuildState} />
           {emailSettings ? (
             <div className="mb-8">
               <PublicationEmailSettingsForm

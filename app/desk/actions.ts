@@ -1,6 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import {
+  queueDraftRebuild,
+  processQueuedDraftRebuild,
+} from "@/lib/magazine/rebuild-queue";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { siteCopy } from "@/content/site";
@@ -625,7 +630,8 @@ export async function sendPublishedIssueEmailAction(
 
 export async function rebuildDraftAction() {
   await requireEditor();
-  await rebuildAndDispatchDraft();
+  await queueDraftRebuild();
+  after(() => processQueuedDraftRebuild(true));
   revalidatePath("/desk");
   revalidatePath("/desk/stories");
 }
