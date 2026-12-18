@@ -101,8 +101,13 @@ export function escapeTex(value: string) {
   const escaped = normalized
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
     .replace(/[\\&%$#_{}~^]/g, (character) => replacements[character]);
-  return escaped.replace(
+  const mathEscaped = escaped.replace(
     /[αβγδεϵζηθϑικλμµνξοπϖρϱσςτυφϕχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ≤≥≈≠×÷±∓∞∑∏∂∇∈∉∝→←↔⇒⇐⇔°]/g,
     (character) => unicodeMathReplacements[character],
+  );
+  // ArabTeX handles Arabic-script runs in pdfLaTeX.
+  return mathEscaped.replace(
+    /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]+/gu,
+    (script) => `\\RL{${script}}`,
   );
 }

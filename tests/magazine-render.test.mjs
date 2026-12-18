@@ -54,11 +54,14 @@ function fixture(length) {
     const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
     return {
       id,
-      headline: index === 0 ? "Can AI help students?" : headlines[index % headlines.length],
+      headline:
+        index === 0
+          ? "Can AI help students?"
+          : headlines[index % headlines.length],
       deck: "A closer look at the findings",
       section: sections[index % 4].id,
       summary:
-        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”.",
+        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”, and Urdu پاکستان.",
       editorialReason:
         "Students in Pakistan can examine the method in their coursework.",
       finalScore: 8,
@@ -127,6 +130,7 @@ test("print layout includes links, tables, credits and clean headings", async ()
     "Why it matters for Pakistan",
     "REFERENCES",
     "Photo courtesy: Example Research",
+    "\\RL{پاکستان}",
     "20 to 36",
     "\\MIframe{",
   ]) {
@@ -135,7 +139,15 @@ test("print layout includes links, tables, credits and clean headings", async ()
   if (process.env.WRITE_LATEX_SMOKE === "1") {
     await mkdir("latex/images", { recursive: true });
     for (const [index, story] of input.stories.slice(0, 3).entries())
-      await writeFile(`latex/${story.imagePath}`, await readFile(new URL(`./fixtures/magazine/illustration-${index + 1}.png`, import.meta.url)));
+      await writeFile(
+        `latex/${story.imagePath}`,
+        await readFile(
+          new URL(
+            `./fixtures/magazine/illustration-${index + 1}.png`,
+            import.meta.url,
+          ),
+        ),
+      );
     await writeFile("latex/generated-render-smoke.tex", tex);
   }
 });
@@ -183,7 +195,25 @@ test("pagination bounds and duplicate source preservation", () => {
 });
 
 test("related event headlines group while unrelated partnerships stay separate", () => {
-  assert.equal(sameNamedEvent("Nvidia reinstates Jensen Huang as CEO", "Nvidia stocks retreat after Huang's return"), true);
-  assert.equal(sameNamedEvent("Nvidia reinstates Jensen Huang as CEO", "Asian chip stocks rise as Nvidia brings back Huang"), true);
-  assert.equal(sameNamedEvent("OpenAI and Chile announce a research partnership", "OpenAI and NATO discuss research priorities"), false);
+  assert.equal(
+    sameNamedEvent(
+      "Nvidia reinstates Jensen Huang as CEO",
+      "Nvidia stocks retreat after Huang's return",
+    ),
+    true,
+  );
+  assert.equal(
+    sameNamedEvent(
+      "Nvidia reinstates Jensen Huang as CEO",
+      "Asian chip stocks rise as Nvidia brings back Huang",
+    ),
+    true,
+  );
+  assert.equal(
+    sameNamedEvent(
+      "OpenAI and Chile announce a research partnership",
+      "OpenAI and NATO discuss research priorities",
+    ),
+    false,
+  );
 });

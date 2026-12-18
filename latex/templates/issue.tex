@@ -2,6 +2,9 @@
 \usepackage[a4paper,margin=1.75cm,headheight=22pt,footskip=24pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage{arabtex}
+\usepackage{utf8}
+\setcode{utf8}
 \usepackage{lmodern,textcomp,xcolor}
 \usepackage{tikz}
 \usepackage[skins,breakable]{tcolorbox}
@@ -9,7 +12,7 @@
 \usepackage{multicol,needspace,enumitem,parskip,microtype}
 \usepackage{fancyhdr}
 \usepackage{hyperref}
-\pdfstringdefDisableCommands{\def\ensuremath#1{#1}\def\mu{mu}}
+\pdfstringdefDisableCommands{\def\ensuremath#1{#1}\def\mu{mu}\def\RL#1{#1}}
 {{COLORS}}
 \hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
 \pagestyle{fancy}
