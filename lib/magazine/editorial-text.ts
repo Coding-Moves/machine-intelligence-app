@@ -5,7 +5,7 @@ export function normalizeEditorialText(value: string) {
     .replace(/\s+—\s+(?=[A-Z])/g, ". ")
     .replace(/\s*—\s*/g, ", ")
     .replace(/–/g, "-")
-    .replace(/[↗→↩▸◆]/g, "")
+    .replace(/[↗↩▸◆]/g, "")
     .replace(/…/g, "...")
     .replace(/,\s*,/g, ",")
     .trim();

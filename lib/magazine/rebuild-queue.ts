@@ -77,7 +77,11 @@ export async function processQueuedDraftRebuild(dispatch: boolean) {
       .update({
         finished_at: new Date().toISOString(),
         ok: true,
-        details: { state: "complete", editionId: draft.editionId },
+        details: {
+          state: "complete",
+          editionId: draft.editionId,
+          warning: draft.warning,
+        },
       })
       .eq("id", queued.id);
     if (error) throw new Error("Could not record the rebuild result.");

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import test from "node:test";
+import { escapeTex } from "../lib/magazine/escape.ts";
 import { renderMagazineTex } from "../lib/magazine/render.ts";
 import {
   normalizeEditorialText,
@@ -61,7 +62,7 @@ function fixture(length) {
       deck: "A closer look at the findings",
       section: sections[index % 4].id,
       summary:
-        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”.",
+        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”, Pakistan پاکستان and emoji 😀.",
       editorialReason:
         "Students in Pakistan can examine the method in their coursework.",
       finalScore: 8,
@@ -114,10 +115,25 @@ test("editorial punctuation and statement headings", () => {
   assert.equal(isStatementHeadline("AI helps students"), true);
 });
 
+test("PDF escaping retains supported text and reports removed code points once", () => {
+  const result = escapeTex("Café β → —  پاکستان 😀 😀 東京");
+  assert.match(result.tex, /Café/);
+  assert.ok(result.tex.includes("\\ensuremath{\\beta}"));
+  assert.ok(result.tex.includes("\\ensuremath{\\rightarrow}"));
+  assert.doesNotMatch(result.tex, /[پاکستان😀東京]| {2}/u);
+  assert.equal(
+    result.removedCharacters.filter((character) => character === "😀").length,
+    1,
+  );
+  assert.ok(result.removedCharacters.includes("東"));
+});
+
 test("print layout includes links, tables, credits and clean headings", async () => {
   const input = fixture(16);
-  const tex = await renderMagazineTex(input);
-  assert.doesNotMatch(tex, /[—–↗→↩▸◆…]/);
+  const { tex, removedCharacters } = await renderMagazineTex(input);
+  assert.doesNotMatch(tex, /[—–↗→↩▸◆…پاکستان😀]/u);
+  assert.ok(removedCharacters.includes("پ"));
+  assert.ok(removedCharacters.includes("😀"));
   assert.doesNotMatch(
     tex,
     /DRAFT -- NOT REVIEWED|Draft, not yet reviewed|Slowing down the news|Can AI help\?/,
@@ -147,24 +163,14 @@ test("print layout includes links, tables, credits and clean headings", async ()
           ),
         ),
       );
-    await writeFile(
-      "latex/images/urdu-pakistan.png",
-      await readFile(
-        new URL("./fixtures/magazine/urdu-pakistan.png", import.meta.url),
-      ),
-    );
-    const smoke = tex.replace(
-      "Dear reader, this issue explores computing research.",
-      "Dear reader, this issue explores computing research. \\includegraphics[height=1.2em]{images/urdu-pakistan.png}",
-    );
-    await writeFile("latex/generated-render-smoke.tex", smoke);
+    await writeFile("latex/generated-render-smoke.tex", tex);
   }
 });
 
 test("long contents flow separately and unreviewed notes have a discreet marker", async () => {
   const input = fixture(50);
   input.editorNoteApproved = false;
-  const tex = await renderMagazineTex(input);
+  const { tex } = await renderMagazineTex(input);
   assert.match(tex, /\\begin\{multicols\}\{2\}/);
   assert.match(tex, /Draft, not yet reviewed by an editor/);
   assert.equal((tex.match(/\\label\{story-/g) ?? []).length, 50);

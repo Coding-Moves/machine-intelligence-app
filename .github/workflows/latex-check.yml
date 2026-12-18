@@ -8,6 +8,8 @@ on:
       - "latex/**"
       - "lib/magazine/image-file.ts"
       - "lib/magazine/render.ts"
+      - "lib/magazine/escape.ts"
+      - "lib/magazine/editorial-text.ts"
       - "tests/magazine-render.test.mjs"
       - ".github/workflows/latex-check.yml"
   pull_request:
@@ -15,6 +17,8 @@ on:
       - "latex/**"
       - "lib/magazine/image-file.ts"
       - "lib/magazine/render.ts"
+      - "lib/magazine/escape.ts"
+      - "lib/magazine/editorial-text.ts"
       - "tests/magazine-render.test.mjs"
       - ".github/workflows/latex-check.yml"
   workflow_dispatch:

@@ -98,11 +98,23 @@ export function escapeTex(value: string) {
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/…/g, "...");
-  const escaped = normalized
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/[\\&%$#_{}~^]/g, (character) => replacements[character]);
-  return escaped.replace(
+  const escaped = normalized.replace(
+    /[\\&%$#_{}~^]/g,
+    (character) => replacements[character],
+  );
+  const mapped = escaped.replace(
     /[αβγδεϵζηθϑικλμµνξοπϖρϱσςτυφϕχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ≤≥≈≠×÷±∓∞∑∏∂∇∈∉∝→←↔⇒⇐⇔°]/g,
     (character) => unicodeMathReplacements[character],
   );
+  const removed = new Set<string>();
+  const tex = mapped
+    .replace(
+      /[^\x09\x0a\x0d\x20-\x7e\u00a0-\u00ff\u2020-\u2022\u2030\u20ac\u2122]/gu,
+      (character) => {
+        removed.add(character);
+        return "";
+      },
+    )
+    .replace(/ {2,}/g, " ");
+  return { tex, removedCharacters: [...removed] };
 }
