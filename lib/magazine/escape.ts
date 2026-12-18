@@ -105,9 +105,35 @@ export function escapeTex(value: string) {
     /[αβγδεϵζηθϑικλμµνξοπϖρϱσςτυφϕχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ≤≥≈≠×÷±∓∞∑∏∂∇∈∉∝→←↔⇒⇐⇔°]/g,
     (character) => unicodeMathReplacements[character],
   );
-  // ArabTeX handles Arabic-script runs in pdfLaTeX.
-  return mathEscaped.replace(
-    /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]+/gu,
-    (script) => `\\RL{${script}}`,
-  );
+  // Translate the supported Arabic-script letters into ArabTeX input.
+  const arabtexLetters: Record<string, string> = {
+    ا: "A",
+    ب: "b",
+    پ: "p",
+    ت: "t",
+    د: "d",
+    ر: "r",
+    ز: "z",
+    س: "s",
+    ش: "^s",
+    ف: "f",
+    ق: "q",
+    ک: "k",
+    ك: "k",
+    گ: "g",
+    ل: "l",
+    م: "m",
+    ن: "n",
+    و: "w",
+    ی: "y",
+    ي: "y",
+    ہ: "h",
+    ه: "h",
+  };
+  return mathEscaped.replace(/[\u0600-\u06ff]+/gu, (script) => {
+    const letters = [...script].map((letter) => arabtexLetters[letter]);
+    return letters.every((letter) => letter !== undefined)
+      ? `\\RL{${letters.join("")}}`
+      : script;
+  });
 }

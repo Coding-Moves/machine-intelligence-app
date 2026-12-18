@@ -130,7 +130,7 @@ test("print layout includes links, tables, credits and clean headings", async ()
     "Why it matters for Pakistan",
     "REFERENCES",
     "Photo courtesy: Example Research",
-    "\\RL{پاکستان}",
+    "\\RL{pAkstAn}",
     "20 to 36",
     "\\MIframe{",
   ]) {
