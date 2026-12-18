@@ -1,4 +1,4 @@
-import { runIngest } from "@/lib/ingest/pipeline";
+import { runStagedIngest } from "@/lib/ingest/staged-runner";
 
 const requiredSecrets = [
   "NEXT_PUBLIC_SITE_URL",
@@ -22,13 +22,12 @@ async function main() {
   }
 
   try {
-    const result = await runIngest();
+    const result = await runStagedIngest();
     console.log(
       JSON.stringify(
         {
           ok: result.ok,
           partial: result.partial,
-          runId: result.runId,
           sourcesProcessed: result.sourcesProcessed,
           newArticles: result.newArticles,
           newStories: result.newStories,

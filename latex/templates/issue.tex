@@ -1,40 +1,84 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[a4paper,margin=1.8cm,headheight=22pt,footskip=24pt]{geometry}
+\usepackage[a4paper,margin=1.75cm,headheight=22pt,footskip=24pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage{textcomp}
-\usepackage{xcolor}
-\usepackage{hyperref}
-\pdfstringdefDisableCommands{%
-  \def\ensuremath#1{#1}%
-  \def\mu{mu}%
-}
+\usepackage{lmodern,textcomp,xcolor}
+\usepackage{tikz}
+\usepackage[skins,breakable]{tcolorbox}
+\usepackage{adjustbox,graphicx,tabularx,colortbl,booktabs,longtable}
+\usepackage{multicol,needspace,enumitem,parskip,microtype}
 \usepackage{fancyhdr}
-\usepackage{enumitem}
-\usepackage{parskip}
-\usepackage{multicol}
-\usepackage{titlesec}
-\usepackage{tabularx}
-\usepackage{booktabs}
-\usepackage{microtype}
-\usepackage{graphicx}
-\usepackage{needspace}
+\usepackage{hyperref}
+\pdfstringdefDisableCommands{\def\ensuremath#1{#1}\def\mu{mu}}
 {{COLORS}}
 \hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\color{accent}\textbf{MI} \textbar\ Machine Intelligence}
-\fancyhead[R]{\small\color{muted}NFC IET Multan}
-\fancyfoot[C]{\small\color{accent}\thepage}
+\fancyhead[L]{\small\color{navy}\textbf{MI} \textbar\ Machine Intelligence}
+\fancyhead[R]{\scriptsize\itshape\color{accent}\nouppercase{\rightmark}}
+\fancyfoot[C]{\small\color{navy}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{accent}\leaders\hrule height \headrulewidth\hfill}}
-\titleformat{\section}{\Large\bfseries\color{accent}}{}{0pt}{}
-\titleformat{\subsection}{\large\bfseries\color{ink}}{}{0pt}{}
 \setlength{\parskip}{0.45\baselineskip}
 \setlength{\emergencystretch}{2em}
-\linespread{1.08}
-\setlist{leftmargin=1.3em,itemsep=2pt,topsep=4pt,parsep=0pt}
+\setlength{\columnsep}{16pt}
+\setlength{\LTpre}{4pt}
+\setlength{\LTpost}{6pt}
+\setlist{leftmargin=1.3em,itemsep=2pt,topsep=3pt,parsep=0pt}
+% Page decorations stay in the page overlay and do not create extra pages.
+\newcommand{\MInavyPage}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[navy] (current page.south west) rectangle (current page.north east);
+    \fill[redaccent] (current page.south west) rectangle ([xshift=8mm]current page.north west);
+  \end{tikzpicture}}
+\newsavebox{\MIimagebox}
+\newsavebox{\MIheightbox}
+\newlength{\MIhalfheight}
+\newsavebox{\MItocbox}
+\colorlet{coverlight}{accent!35!white}
+\newcommand{\MIcoverPage}{%
+  \MInavyPage
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[redaccent] (current page.south west) rectangle ([yshift=18mm]current page.south east);
+    \node[anchor=center,text=white,align=center] at ([yshift=9mm]current page.south)
+      {\small Department of Artificial Intelligence\\\scriptsize NFC Institute of Engineering \& Technology, Multan};
+  \end{tikzpicture}}
+\newcommand{\MIbackPage}{%
+  \MInavyPage
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[coverlight,line width=0.5pt] ([xshift=12mm,yshift=12mm]current page.south west)
+      rectangle ([xshift=-12mm,yshift=-12mm]current page.north east);
+  \end{tikzpicture}}
+\newcommand{\MIframe}[2]{%
+  \IfFileExists{#1}{%
+    \sbox{\MIimagebox}{\includegraphics{#1}}%
+    \sbox{\MIheightbox}{\resizebox*{!}{#2}{\usebox{\MIimagebox}}}%
+    \ifdim\wd\MIheightbox>\linewidth
+      \def\MIgraphic{\usebox{\MIheightbox}}%
+    \else
+      \def\MIgraphic{\resizebox{\linewidth}{!}{\usebox{\MIimagebox}}}%
+    \fi
+    \setlength{\MIhalfheight}{\dimexpr#2/2\relax}%
+    \begin{tcolorbox}[enhanced,boxrule=1pt,colframe=accent,colback=lightblue,
+      arc=3mm,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt]
+      \begin{tikzpicture}
+        \clip (0,0) rectangle (\linewidth,#2);
+        \node[inner sep=0pt] at (0.5\linewidth,\MIhalfheight)
+          {\MIgraphic};
+      \end{tikzpicture}
+    \end{tcolorbox}}{}}
+\newcommand{\MIband}[2]{%
+  \Needspace{4\baselineskip}
+  \begin{tcolorbox}[enhanced,boxrule=0pt,arc=1mm,colback=navy,colframe=navy,
+      borderline west={3pt}{0pt}{redaccent},left=5mm,right=3mm,top=2mm,bottom=2mm]
+    {\color{white}\large\bfseries #1}\hfill
+    {\color{lightblue}\scriptsize #2\quad{\hypersetup{linkcolor=white}\hyperref[contents]{Back to contents}}}
+  \end{tcolorbox}}
+\newcommand{\MItag}[1]{\tcbox[on line,boxrule=0pt,arc=1mm,colback=accent,
+  colupper=white,boxsep=1pt,left=2pt,right=2pt,top=1pt,bottom=1pt]{\scriptsize\bfseries #1}}
+\newcommand{\MIanalysis}[1]{%
+  \begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm,boxrule=0.5pt]
+  {\color{redaccent}\bfseries Why it matters for Pakistan}\par #1
+  \end{tcolorbox}}
 \begin{document}
 {{DOCUMENT}}
 \end{document}

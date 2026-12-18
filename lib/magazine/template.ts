@@ -13,7 +13,9 @@ export const magazineTemplateSchema = z
     supervisorName: z.string().trim().min(2).max(100),
     supervisorTitle: z.string().trim().min(2).max(100),
     editors: z.array(z.string().trim().min(2).max(80)).min(1).max(8),
-    theme: z.enum(["ocean", "forest", "mono"]),
+    editorNoteTitle: z.string().trim().max(80).default(""),
+    editorNoteSubtitle: z.string().trim().max(80).default(""),
+    theme: z.enum(["classic", "ocean", "forest", "mono"]),
     sections: z
       .array(
         z.object({
@@ -55,7 +57,9 @@ export const defaultMagazineTemplate: MagazineTemplate = {
   supervisorName: magazine.supervisor.name,
   supervisorTitle: magazine.supervisor.title,
   editors: [...magazine.editors],
-  theme: "ocean",
+  editorNoteTitle: "",
+  editorNoteSubtitle: "",
+  theme: "classic",
   sections: magazine.sections.map((section) => ({ ...section })),
 };
 

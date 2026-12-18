@@ -1,6 +1,8 @@
+import { selectStoryImages } from "@/lib/magazine/story-images";
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { collapseDuplicateStories } from "@/lib/magazine/dedupe";
 import { z } from "zod";
 import {
   createIssuePlan,
@@ -101,7 +103,7 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     admin
       .from("stories")
       .select(
-        "id, headline, summary, key_facts, section, final_score, first_seen_at, status, is_ai_related",
+        "id, headline, summary, deck, editorial_reason, key_facts, section, final_score, first_seen_at, status, is_ai_related",
       )
       .in("status", ["ready", "approved"])
       .eq("is_ai_related", true)
@@ -178,9 +180,9 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
     await fetchRowsByIds(ids, (storyIds, from, to) =>
       admin
         .from("images")
-        .select("story_id, storage_path")
+        .select("id, story_id, storage_path, credit, license")
         .in("story_id", storyIds)
-        .eq("license", "own")
+        .in("license", ["own", "source_courtesy"])
         .eq("approved", true)
         .order("id", { ascending: true })
         .range(from, to),
@@ -188,32 +190,39 @@ async function fetchReadyStories(admin: AdminClient, windowStart: string) {
   if (illustrationsError)
     throw new Error("Could not load approved illustrations.");
   const imagePathByStory = new Map<string, string>();
-  for (const image of illustrations ?? []) {
+  const imageCreditByStory = new Map<string, string>();
+  for (const image of selectStoryImages(illustrations ?? [])) {
     const fileName = magazineImageFileName(image.story_id, image.storage_path);
     if (image.story_id && fileName && !imagePathByStory.has(image.story_id)) {
       imagePathByStory.set(image.story_id, `images/${fileName}`);
+      imageCreditByStory.set(image.story_id, image.credit);
     }
   }
 
   return {
-    stories: candidates.flatMap((story) => {
-      const section = story.section;
-      if (!section) return [];
-      const facts = factsSchema.safeParse(story.key_facts);
-      return [
-        {
-          id: story.id,
-          headline: story.headline,
-          summary: story.summary ?? "",
-          section,
-          finalScore: Number(story.final_score ?? 0),
-          firstSeenAt: story.first_seen_at,
-          keyFacts: facts.success ? facts.data : [],
-          sources: articlesByStory.get(story.id) ?? [],
-          imagePath: imagePathByStory.get(story.id),
-        },
-      ];
-    }),
+    stories: collapseDuplicateStories(
+      candidates.flatMap((story) => {
+        const section = story.section;
+        if (!section) return [];
+        const facts = factsSchema.safeParse(story.key_facts);
+        return [
+          {
+            id: story.id,
+            headline: story.headline,
+            summary: story.summary ?? "",
+            deck: story.deck,
+            editorialReason: story.editorial_reason,
+            section,
+            finalScore: Number(story.final_score ?? 0),
+            firstSeenAt: story.first_seen_at,
+            keyFacts: facts.success ? facts.data : [],
+            sources: articlesByStory.get(story.id) ?? [],
+            imagePath: imagePathByStory.get(story.id),
+            imageCredit: imageCreditByStory.get(story.id),
+          },
+        ];
+      }),
+    ),
     eligibleStoryIds,
     skipped: (data ?? []).length - eligible.length,
   };

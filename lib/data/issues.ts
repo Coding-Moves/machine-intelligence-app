@@ -84,3 +84,44 @@ export async function getIssue(slug: string): Promise<Issue | null> {
   const issues = await getIssues();
   return issues.find((issue) => issue.slug === slug) ?? null;
 }
+
+export async function getIssuesPage(
+  from: number,
+  to: number,
+): Promise<{ issues: Issue[]; total: number }> {
+  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!projectUrl || !key || projectUrl.includes("127.0.0.1")) {
+    return { issues: from === 0 ? [mockIssue] : [], total: 1 };
+  }
+  const query = new URL("/rest/v1/editions", projectUrl);
+  query.searchParams.set(
+    "select",
+    "id,slug,title,in_this_issue,pdf_path,cover_path,published_at",
+  );
+  query.searchParams.set("status", "eq.published");
+  query.searchParams.set("order", "published_at.desc,id.asc");
+  query.searchParams.set("offset", String(from));
+  query.searchParams.set("limit", String(to - from + 1));
+  try {
+    const response = await fetch(query, {
+      headers: {
+        apikey: key,
+        Authorization: "Bearer " + key,
+        Accept: "application/json",
+        Prefer: "count=exact",
+      },
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error("Could not load the issue archive.");
+    const rows = (await response.json()) as EditionRow[];
+    const count = Number(response.headers.get("content-range")?.split("/")[1]);
+    return {
+      issues: rows.map((row) => toIssue(row, projectUrl)),
+      total: Number.isFinite(count) ? count : rows.length,
+    };
+  } catch {
+    return { issues: from === 0 ? [mockIssue] : [], total: 1 };
+  }
+}

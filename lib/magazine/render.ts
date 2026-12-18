@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { escapeTex } from "./escape.ts";
+import { escapeTex as escapeRawTex } from "./escape.ts";
+import { normalizeEditorialText } from "./editorial-text.ts";
 import type { MagazineTemplate } from "./template.ts";
 import type { IssuePlan, PlanStory } from "./plan.ts";
 import { sortPlanItems } from "./layout.ts";
@@ -9,19 +10,56 @@ import { isMagazineImagePath } from "./image-file.ts";
 export type RenderStory = PlanStory & {
   sources: { name: string; url: string; publishedAt: string | null }[];
   imagePath?: string;
+  imageCredit?: string;
 };
 
-const themeColors = {
-  ocean: { accent: "0052A5", ink: "14263D", muted: "64748B", paper: "F5F8FC" },
-  forest: { accent: "28735A", ink: "18372B", muted: "63766B", paper: "F5F8F5" },
-  mono: { accent: "343A40", ink: "202428", muted: "697077", paper: "F7F7F6" },
+const themes = {
+  classic: {
+    navy: "0C2D5E",
+    accent: "1E5AA8",
+    lightblue: "E9F1FB",
+    redaccent: "C8202F",
+    lightred: "FDEEF0",
+    ink: "1A2230",
+    muted: "6B7F96",
+  },
+  ocean: {
+    navy: "123C58",
+    accent: "1676A0",
+    lightblue: "E7F5FA",
+    redaccent: "A83B42",
+    lightred: "FCEFF0",
+    ink: "17243A",
+    muted: "5E6878",
+  },
+  forest: {
+    navy: "18372B",
+    accent: "28735A",
+    lightblue: "E8F3EC",
+    redaccent: "A83B42",
+    lightred: "FCEFF0",
+    ink: "18372B",
+    muted: "63766B",
+  },
+  mono: {
+    navy: "252A30",
+    accent: "343A40",
+    lightblue: "EFF0F1",
+    redaccent: "525960",
+    lightred: "F2F2F2",
+    ink: "202428",
+    muted: "697077",
+  },
 } as const;
 
-function renderParagraphs(value: string) {
+const tex = (value: string) => escapeRawTex(normalizeEditorialText(value));
+const headlineTex = (value: string) => tex(value.replace(/\?\s*$/, ""));
+
+function paragraphs(value: string) {
   return value
     .trim()
     .split(/\n\s*\n/)
-    .map((paragraph) => escapeTex(paragraph.replace(/\s*\n\s*/g, " ")))
+    .map((p) => tex(p.replace(/\s*\n\s*/g, " ")))
     .filter(Boolean)
     .join("\n\n\\par\n\n");
 }
@@ -38,174 +76,269 @@ function safeHref(raw: string) {
   }
 }
 
-function renderCover(template: MagazineTemplate, issueTitle: string) {
-  const color = themeColors[template.theme];
-
-  return [
-    "\\thispagestyle{empty}",
-    `\\pagecolor[HTML]{${color.paper}}`,
-    "\\begin{center}",
-    "\\vspace*{1.2cm}",
-    `{\\color[HTML]{${color.accent}}\\large\\bfseries NFC IET MULTAN \\textbar\\ AI DEPARTMENT}\\par`,
-    "\\vspace{1.8cm}",
-    `{\\color[HTML]{${color.ink}}\\Huge\\bfseries ${escapeTex(template.publicationName)}\\par}`,
-    "\\vspace{0.5cm}",
-    `{\\color[HTML]{${color.accent}}\\Large ${escapeTex(template.coverSubtitle)}\\par}`,
-    "\\vspace{0.4cm}",
-    `{\\color[HTML]{${color.muted}}\\large\\itshape ${escapeTex(template.coverTagline)}\\par}`,
-    "\\vspace{1cm}",
-    `{\\color[HTML]{${color.ink}}\\Large ${escapeTex(issueTitle)}\\par}`,
-    "\\vfill",
-    `\\textbf{Student editors:} ${template.editors.map(escapeTex).join(" \\textbar\\ ")}\\par`,
-    "\\vspace{0.8cm}",
-    "\\end{center}",
-    "\\clearpage",
-    "\\nopagecolor",
-  ].join("\n");
+function imagePath(story?: RenderStory) {
+  return story?.imagePath && isMagazineImagePath(story.imagePath)
+    ? story.imagePath
+    : null;
 }
 
-function renderContents(
+function image(story: RenderStory, height: string) {
+  const path = imagePath(story);
+  if (!path) return "";
+  return `\\MIframe{${path}}{${height}}\n{\\raggedleft\\scriptsize\\color{muted}${tex(story.imageCredit || "Illustration: AI-generated")}\\par}`;
+}
+
+function orderedStories(
   plan: IssuePlan,
   stories: RenderStory[],
-  sections: MagazineTemplate["sections"],
+  template: MagazineTemplate,
 ) {
-  const headlineById = new Map(
-    stories.map((story) => [story.id, story.headline]),
-  );
-  const orderedItems = sortPlanItems(plan.items, sections);
-  const contents = sections
-    .map((section) => {
-      const items = orderedItems.filter((item) => item.section === section.id);
-      if (!items.length) return "";
-      const entries = items
-        .map((item) => {
-          const headline = headlineById.get(item.storyId);
-          if (!headline) return "";
-          return `\\item \\hyperref[story-${item.storyId}]{${escapeTex(headline)}}`;
-        })
-        .filter(Boolean)
-        .join("\n");
-      return `\\subsection*{${escapeTex(section.label)}}\\begin{itemize}\n${entries}\n\\end{itemize}`;
-    })
-    .filter(Boolean)
-    .join("\n");
+  const byId = new Map(stories.map((story) => [story.id, story]));
+  return sortPlanItems(plan.items, template.sections).flatMap((item) => {
+    const story = byId.get(item.storyId);
+    return story ? [{ ...item, story }] : [];
+  });
+}
 
+function cover(
+  template: MagazineTemplate,
+  title: string,
+  entries: ReturnType<typeof orderedStories>,
+) {
+  const highlights = entries
+    .filter((entry) => entry.presentation === "feature")
+    .slice(0, 6);
+  const hero = highlights.find((entry) => imagePath(entry.story))?.story;
+  const path = imagePath(hero) || "images/cover-placeholder.png";
+  const [firstWord, ...rest] = template.publicationName.split(/\s+/);
+  const secondLine = rest.join(" ");
   return [
-    "\\Needspace{4\\baselineskip}",
-    "\\section*{In This Issue}",
-    "\\begin{multicols}{2}",
-    "\\raggedcolumns",
-    contents,
-    "\\end{multicols}",
+    "\\thispagestyle{empty}\\noindent\\MIcoverPage",
+    "{\\color{lightblue}\\scriptsize NFC IET MULTAN \\textbar\\ AI DEPARTMENT}\\hfill",
+    `{\\color{lightblue}\\scriptsize ${tex(title.toLocaleUpperCase())}}\\par`,
+    "\\vspace{0.35cm}",
+    `{\\color{white}\\fontsize{42}{46}\\selectfont\\bfseries ${tex(firstWord)}\\par}`,
+    secondLine
+      ? `{\\color{coverlight}\\fontsize{42}{46}\\selectfont\\bfseries ${tex(secondLine)}\\par}`
+      : "",
+    `{\\color{white}\\itshape ${tex(template.coverSubtitle)}\\par}`,
+    `{\\color{lightblue}\\scriptsize ${tex(template.coverTagline)}\\par}`,
+    "\\vspace{0.25cm}",
+    `\\MIframe{${path}}{6.5cm}`,
+    hero?.imageCredit
+      ? `{\\raggedleft\\scriptsize\\color{lightblue}${tex(hero.imageCredit)}\\par}`
+      : "",
+    "\\vspace{0.2cm}",
+    "\\begin{tcolorbox}[colback=white,colframe=lightblue,arc=2mm,boxrule=0.5pt]",
+    "{\\color{redaccent}\\scriptsize\\bfseries IN THIS ISSUE}\\par",
+    ...highlights.map(
+      ({ story, section }) =>
+        `{\\scriptsize\\textcolor{accent}{\\bfseries ${tex(template.sections.find((s) => s.id === section)?.label || section)}:} \\hyperref[story-${story.id}]{${headlineTex(story.headline)}}}\\par`,
+    ),
+    "\\end{tcolorbox}",
+    `{\\color{lightblue}\\scriptsize Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
+    `{\\color{lightblue}\\scriptsize Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
     "\\clearpage",
   ].join("\n");
 }
 
-function renderBackCover(
-  title: string,
+function contents(
+  entries: ReturnType<typeof orderedStories>,
   template: MagazineTemplate,
-  theme: keyof typeof themeColors,
 ) {
-  const color = themeColors[theme];
-  const note = template.backCoverNote
-    ? renderParagraphs(template.backCoverNote)
-    : "";
   return [
-    "\\clearpage",
-    "\\thispagestyle{empty}",
-    `\\pagecolor[HTML]{${color.paper}}`,
-    "\\vspace*{\\fill}",
-    "\\begin{center}",
-    `{\\color[HTML]{${color.accent}}\\Huge\\bfseries ${escapeTex(template.publicationName)}\\par}`,
-    "\\vspace{0.6cm}",
-    `{\\color[HTML]{${color.ink}}\\Large ${escapeTex(title)}\\par}`,
-    "\\vspace{1.2cm}",
-    note,
-    "\\vspace{1.2cm}",
-    `{\\color[HTML]{${color.accent}}\\large\\bfseries Academic supervision\\par}`,
-    `\\textbf{${escapeTex(template.supervisorName)}}\\par`,
-    `${escapeTex(template.supervisorTitle)}\\par`,
-    "\\vspace{0.8cm}",
-    `{\\color[HTML]{${color.accent}}\\large\\bfseries Student editors\\par}`,
-    template.editors.map(escapeTex).join(" \\textbar\\ "),
-    "\\end{center}",
-    "\\vspace*{\\fill}",
-    "\\nopagecolor",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    "{\\color{accent}\\small\\bfseries CONTENTS}\\par",
+    "\\phantomsection\\label{contents}",
+    "\\footnotesize\\raggedright",
+    "\\hyperref[at-a-glance]{At a glance}\\hfill\\pageref{at-a-glance}\\par",
+    ...template.sections.flatMap((section) => {
+      const items = entries.filter((entry) => entry.section === section.id);
+      if (!items.length) return [];
+      return [
+        `{\\color{accent}\\bfseries ${tex(section.label.toUpperCase())}}\\par`,
+        ...items.map(
+          ({ story }) =>
+            `\\noindent\\hyperref[story-${story.id}]{${headlineTex(story.headline)}}\\hfill{\\color{redaccent}\\pageref*{story-${story.id}}}\\par`,
+        ),
+      ];
+    }),
+    "\\hyperref[references]{References}\\hfill\\pageref{references}\\par",
+  ].join("\n");
 }
 
-function renderEditorNote(
+function editorPage(
   note: string,
   approved: boolean,
   template: MagazineTemplate,
+  entries: ReturnType<typeof orderedStories>,
 ) {
-  const state = approved
-    ? "\\textit{Reviewed by an editor}"
-    : "\\textcolor{red}{\\textbf{DRAFT -- NOT REVIEWED}}";
-  const body = note.trim()
-    ? renderParagraphs(note)
-    : "The editorial note has not been drafted yet.";
+  const noteText = [
+    template.editorNoteTitle
+      ? `{\\Large\\bfseries\\color{redaccent} ${tex(template.editorNoteTitle)}}\\par`
+      : "",
+    template.editorNoteSubtitle
+      ? `{\\itshape\\color{accent} ${tex(template.editorNoteSubtitle)}}\\par`
+      : "",
+    approved
+      ? ""
+      : "{\\scriptsize\\color{muted}Draft, not yet reviewed by an editor}\\par",
+    note.trim()
+      ? paragraphs(note)
+      : "The editorial note has not been drafted yet.",
+    `\\par{\\small\\bfseries ${tex(template.supervisorName)}}\\par{\\small ${tex(template.supervisorTitle)}}\\par`,
+  ].join("\n");
+  const heading = [
+    "\\MIband{EDITOR'S NOTE}{A message from the editorial desk}",
+    "\\markright{Editor's note - NFC IET Multan, AI Department}",
+  ].join("\n");
+  if (note.length <= 700) {
+    return [
+      heading,
+      "\\sbox{\\MItocbox}{\\begin{minipage}[t]{0.42\\linewidth}\\vspace{0pt}",
+      contents(entries, template),
+      "\\end{minipage}}",
+      "\\ifdim\\dimexpr\\ht\\MItocbox+\\dp\\MItocbox\\relax<0.72\\textheight",
+      "\\noindent\\begin{minipage}[t]{0.54\\linewidth}\\vspace{0pt}",
+      noteText,
+      "\\end{minipage}\\hfill\\usebox{\\MItocbox}\\clearpage",
+      "\\else",
+      noteText,
+      "\\clearpage\\MIband{CONTENTS}{Issue guide}\\begin{multicols}{2}",
+      contents(entries, template),
+      "\\end{multicols}\\clearpage\\fi",
+    ].join("\n");
+  }
   return [
-    "\\section*{Editor's note}",
-    state,
-    "\\vspace{0.4em}",
-    body,
-    "\\vspace{0.6em}",
-    `\\begin{flushright}\\small Under the academic supervision of\\\\\\textbf{${escapeTex(template.supervisorName)}}\\\\${escapeTex(template.supervisorTitle)}\\end{flushright}`,
+    heading,
+    noteText,
+    "\\clearpage",
+    "\\MIband{CONTENTS}{Issue guide}",
+    "\\begin{multicols}{2}",
+    contents(entries, template),
+    "\\end{multicols}\\clearpage",
   ].join("\n");
 }
 
-function renderStory(story: RenderStory, presentation: string) {
-  const titleSize = presentation === "feature" ? "\\Large" : "\\large";
-  const summary = renderParagraphs(story.summary);
-  const facts = story.keyFacts.slice(0, 4);
-  const factBlock = facts.length
-    ? `\\begin{quote}\\small\\textbf{Key details}\\begin{itemize}${facts
-        .map(
-          (fact) =>
-            `\\item \\textbf{${escapeTex(fact.label)}:} ${escapeTex(fact.value)}`,
-        )
-        .join("")}\\end{itemize}\\end{quote}`
-    : "";
-  const references = story.sources
-    .map((source) => {
-      const href = safeHref(source.url);
-      if (!href) return "";
-      const date = source.publishedAt
-        ? new Date(source.publishedAt).toLocaleDateString("en", {
-            month: "short",
-            year: "numeric",
-            timeZone: "UTC",
-          })
-        : "Source";
-      return `\\href{${href}}{${escapeTex(source.name)}, ${escapeTex(date)}}`;
-    })
-    .filter(Boolean)
-    .join("\\quad\\textbar\\quad ");
-  const style = presentation === "brief" ? "\\small " : "";
-  const imagePath =
-    story.imagePath && isMagazineImagePath(story.imagePath)
-      ? story.imagePath
-      : null;
-  const image = imagePath
-    ? `\\begin{center}\\includegraphics[width=0.85\\linewidth,height=${presentation === "feature" ? "5.2cm" : "3.2cm"},keepaspectratio]{${imagePath}}\\par\\footnotesize AI-generated editorial illustration\\end{center}`
-    : "";
+function glance(
+  entries: ReturnType<typeof orderedStories>,
+  template: MagazineTemplate,
+) {
   return [
-    "\\Needspace{6\\baselineskip}",
-    `\\phantomsection\\label{story-${story.id}}`,
-    `\\subsection*{${titleSize} ${escapeTex(story.headline)}}`,
-    image,
-    `${style}${summary}`,
-    factBlock,
-    references
-      ? `\\par\\smallskip{\\footnotesize\\color{muted}Sources: ${references}}`
+    "\\MIband{AT A GLANCE}{The issue in numbers}",
+    "\\phantomsection\\label{at-a-glance}",
+    "\\begin{longtable}{p{0.18\\linewidth}p{0.48\\linewidth}p{0.24\\linewidth}}",
+    "\\rowcolor{navy}\\color{white}Section & \\color{white}What & \\color{white}Number \\\\ \\endhead",
+    ...entries.map(({ story, section }, index) => {
+      const fact = story.keyFacts[0];
+      const label =
+        template.sections.find((s) => s.id === section)?.label || section;
+      return `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(label)} & \\hyperref[story-${story.id}]{${tex(fact?.label || story.headline)}} & ${tex(fact?.value || "See story")} \\\\`;
+    }),
+    "\\end{longtable}\\clearpage",
+  ].join("\n");
+}
+
+function factTable(story: RenderStory) {
+  const facts = story.keyFacts.slice(0, 4);
+  const sources = story.sources.flatMap((source) => {
+    const href = safeHref(source.url);
+    return href ? [`\\href{${href}}{${tex(source.name)}}`] : [];
+  });
+  return [
+    facts.length
+      ? [
+          "\\begin{tcolorbox}[breakable,colback=white,colframe=accent,arc=1mm,boxrule=0.5pt]",
+          "\\begin{tabularx}{\\linewidth}{>{\\bfseries}p{0.27\\linewidth}X}",
+          "\\rowcolor{navy}\\color{white}At a glance & \\color{white}Key details \\\\ \\arrayrulecolor{redaccent}\\hline",
+          ...facts.map(
+            (fact, index) =>
+              `${index % 2 ? "\\rowcolor{lightblue}" : ""}${tex(fact.label)} & ${tex(fact.value)} \\\\`,
+          ),
+          "\\end{tabularx}",
+          "\\end{tcolorbox}",
+        ].join("\n")
       : "",
-    "\\medskip\\hrule\\medskip",
+    sources.length
+      ? `{\\scriptsize Read the original: ${sources.join(" \\textbar\\ ")}\\par}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function storyText(story: RenderStory, presentation: string) {
+  const body = paragraphs(story.summary);
+  return [
+    "\\Needspace{6\\baselineskip}",
+    `\\phantomsection\\label{story-${story.id}}`,
+    `{\\color{redaccent}\\Large\\bfseries ${headlineTex(story.headline)}\\par}`,
+    `\\MItag{${tex(story.section.toUpperCase())}}\\quad\\MItag{${presentation === "feature" ? "FEATURE" : "REPORT"}}\\par`,
+    story.deck
+      ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}\\par}`
+      : "",
+    presentation === "feature" ? image(story, "8cm") : "",
+    "\\begin{multicols}{2}",
+    presentation !== "feature" ? image(story, "4.2cm") : "",
+    body,
+    story.editorialReason ? `\\MIanalysis{${tex(story.editorialReason)}}` : "",
+    "\\end{multicols}",
+    factTable(story),
+    "\\par\\smallskip",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function references(
+  entries: ReturnType<typeof orderedStories>,
+  template: MagazineTemplate,
+) {
+  return [
+    "\\clearpage\\MIband{REFERENCES}{Sources and further reading}\\phantomsection\\label{references}",
+    ...template.sections.flatMap((section) => {
+      const rows = entries
+        .filter((entry) => entry.section === section.id)
+        .flatMap(({ story }) =>
+          story.sources.flatMap((source) => {
+            const href = safeHref(source.url);
+            if (!href) return [];
+            const printed = source.url
+              .split(/(?<=[/.?&=])/)
+              .map(tex)
+              .join("\\allowbreak{}");
+            return [
+              `${headlineTex(story.headline)} & \\href{${href}}{${tex(source.name)}}\\par{\\scriptsize ${printed}} \\\\`,
+            ];
+          }),
+        );
+      if (!rows.length) return [];
+      return [
+        `{\\color{navy}\\large\\bfseries ${tex(section.label)}}\\par`,
+        "\\begin{longtable}{p{0.40\\linewidth}p{0.52\\linewidth}}",
+        "\\rowcolor{navy}\\color{white}Story & \\color{white}Source \\\\ \\endhead",
+        ...rows,
+        "\\end{longtable}",
+      ];
+    }),
+  ].join("\n");
+}
+
+function backCover(template: MagazineTemplate, title: string) {
+  return [
+    "\\clearpage\\thispagestyle{empty}\\noindent\\MIbackPage",
+    "\\begin{center}\\vspace*{3cm}",
+    `{\\color{white}\\Huge\\bfseries ${tex(template.publicationName.split(/\s+/)[0])}\\par}`,
+    `{\\color{coverlight}\\Huge\\bfseries ${tex(template.publicationName.split(/\s+/).slice(1).join(" "))}\\par}`,
+    `{\\color{lightblue} ${tex(title)}\\par}`,
+    "\\vspace{1cm}",
+    `{\\color{white} ${paragraphs(template.backCoverNote)}\\par}`,
+    "\\vspace{1cm}",
+    `{\\color{lightblue}\\small Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
+    `{\\color{lightblue}\\small Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
+    "\\vfill",
+    "{\\color{lightblue}\\scriptsize News photos are used with credit to their original publishers. All other images are AI-generated illustrations.\\par}",
+    "\\end{center}",
+  ].join("\n");
 }
 
 export async function renderMagazineTex(input: {
@@ -216,51 +349,74 @@ export async function renderMagazineTex(input: {
   editorNote: string;
   editorNoteApproved: boolean;
 }) {
-  const templateFile = await readFile(
+  const file = await readFile(
     join(process.cwd(), "latex/templates/issue.tex"),
     "utf8",
   );
-  const storyById = new Map(input.stories.map((story) => [story.id, story]));
-  const sections = input.template.sections
-    .map((section) => {
-      const items = input.plan.items
-        .filter((item) => item.section === section.id)
-        .sort((left, right) => left.order - right.order);
-      if (!items.length) return "";
-      const label = escapeTex(section.label);
-      const renderedItems = items
-        .map((item) => {
-          const story = storyById.get(item.storyId);
-          return story ? renderStory(story, item.presentation) : "";
-        })
-        .filter(Boolean)
-        .join("\n");
-      return `\\section*{${label}}\n${renderedItems}`;
-    })
-    .filter(Boolean)
-    .join("\n\\clearpage\n");
-  const colors = themeColors[input.template.theme];
+  const entries = orderedStories(input.plan, input.stories, input.template);
+  const sections = input.template.sections.flatMap((section) => {
+    const items = entries.filter((entry) => entry.section === section.id);
+    if (!items.length) return [];
+    const normal = items.filter((entry) => entry.presentation !== "brief");
+    const briefs = items.filter((entry) => entry.presentation === "brief");
+    const briefRows = Array.from(
+      { length: Math.ceil(briefs.length / 2) },
+      (_, index) => {
+        const cells = briefs
+          .slice(index * 2, index * 2 + 2)
+          .map(({ story }) =>
+            [
+              `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
+              story.deck
+                ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}}\\par`
+                : "",
+              paragraphs(story.summary),
+            ].join("\n"),
+          );
+        return (
+          cells
+            .map(
+              (cell) =>
+                `\\begin{minipage}[t]{0.47\\linewidth}\\vspace{0pt}\n${cell}\n\\end{minipage}`,
+            )
+            .join("\\hfill") + "\\par\\smallskip"
+        );
+      },
+    );
+    const header = `${section.label} - NFC IET Multan, AI Department - ${input.title}`;
+    return [
+      "\\clearpage",
+      `\\markright{${tex(header)}}`,
+      `\\MIband{${tex(section.label.toUpperCase())}}{Issue section}`,
+      ...normal.map(({ story, presentation }) =>
+        storyText(story, presentation),
+      ),
+      briefs.length
+        ? [
+            "\\begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm]",
+            "{\\color{redaccent}\\bfseries In brief}\\par",
+            ...briefRows,
+            "\\end{tcolorbox}",
+          ].join("\n")
+        : "",
+    ];
+  });
   const document = [
-    `\\hypersetup{pdftitle={${escapeTex(input.title)}},pdfauthor={${escapeTex(input.template.supervisorName)}}}`,
-    renderCover(input.template, input.title),
-    renderEditorNote(
+    `\\hypersetup{pdftitle={${tex(input.title)}},pdfauthor={${tex(input.template.supervisorName)}}}`,
+    cover(input.template, input.title, entries),
+    editorPage(
       input.editorNote,
       input.editorNoteApproved,
       input.template,
+      entries,
     ),
-    renderContents(input.plan, input.stories, input.template.sections),
-    sections ||
-      "\\emph{No stories have passed the automatic checks for this issue yet.}",
-    renderBackCover(input.title, input.template, input.template.theme),
+    glance(entries, input.template),
+    ...sections,
+    references(entries, input.template),
+    backCover(input.template, input.title),
   ].join("\n\n");
-  return templateFile
-    .replace(
-      "{{COLORS}}",
-      [
-        `\\definecolor{accent}{HTML}{${colors.accent}}`,
-        `\\definecolor{ink}{HTML}{${colors.ink}}`,
-        `\\definecolor{muted}{HTML}{${colors.muted}}`,
-      ].join("\n"),
-    )
-    .replace("{{DOCUMENT}}", document);
+  const colors = Object.entries(themes[input.template.theme])
+    .map(([name, hex]) => `\\definecolor{${name}}{HTML}{${hex}}`)
+    .join("\n");
+  return file.replace("{{COLORS}}", colors).replace("{{DOCUMENT}}", document);
 }

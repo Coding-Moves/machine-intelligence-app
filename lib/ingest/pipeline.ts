@@ -1,3 +1,9 @@
+import {
+  createStageBudget,
+  stageLockExpiresBefore,
+  type IngestStage,
+} from "@/lib/ingest/stage-budget";
+import { processQueuedDraftRebuild } from "@/lib/magazine/rebuild-queue";
 import "server-only";
 
 import { z } from "zod";
@@ -63,20 +69,42 @@ function selectArticleContent(article: FeedArticle, pageText: string) {
   };
 }
 
-export async function runIngest() {
+export async function runIngest(options?: {
+  stage: IngestStage;
+  offset?: number;
+  forceBuild?: boolean;
+  itemLimit?: number;
+}) {
+  const stage = options?.stage;
+  const budget = createStageBudget();
   const supabase = createSupabaseAdminClient();
   const startedAt = new Date().toISOString();
+  if (stage) {
+    const { error } = await supabase
+      .from("runs")
+      .update({
+        finished_at: startedAt,
+        ok: false,
+        details: { state: "expired" },
+      })
+      .eq("kind", "ingest_stage")
+      .is("finished_at", null)
+      .lt("started_at", stageLockExpiresBefore());
+    if (error) throw new Error("Could not check the ingest stage lock.");
+  }
   const { data: run, error: runInsertError } = await supabase
     .from("runs")
     .insert({
-      kind: "ingest",
+      kind: stage ? "ingest_stage" : "ingest",
       started_at: startedAt,
-      details: { pipeline: "rss-v1" },
+      details: { pipeline: "rss-v1", stage: stage ?? "all" },
     })
     .select("id")
     .single();
 
   if (runInsertError || !run) {
+    if (runInsertError?.code === "23505")
+      throw new Error("An ingest stage is already running.");
     throw new Error("Could not start an ingest run.");
   }
 
@@ -126,7 +154,18 @@ export async function runIngest() {
     const storiesToEnrich = new Set<string>();
     let issueStoriesChanged = false;
 
-    for (const source of (sources ?? []) as IngestSource[]) {
+    const offset = Math.max(0, options?.offset ?? 0);
+    const sourceList = (sources ?? []) as IngestSource[];
+    const sourceBatch =
+      stage === "collect"
+        ? sourceList.slice(offset, offset + 1)
+        : stage
+          ? []
+          : sourceList;
+    let sourceCompleted = false;
+    for (const source of sourceBatch) {
+      if (!budget.canStart() && stage) break;
+      sourceCompleted = true;
       try {
         const xml = await fetchRssDocument(source.feed_url, source);
         const feedArticles = filterArticlesToIssueWindow(
@@ -166,6 +205,10 @@ export async function runIngest() {
         let fullTextRequests = 0;
 
         for (const article of newFeedArticles) {
+          if (stage && !budget.canStart()) {
+            sourceCompleted = false;
+            break;
+          }
           let pageText = "";
           let ogImageUrl = article.ogImageUrl;
           if (
@@ -274,35 +317,47 @@ export async function runIngest() {
 
     let enrichedStories = 0;
     let generatedImages = 0;
+    let illustrationRemaining = 0;
     let aiWarning: string | null = null;
-    try {
-      const enriched = await enrichPendingStories(supabase);
-      enrichedStories = enriched.enrichedStories;
-      if (enrichedStories > 0) issueStoriesChanged = true;
-      aiWarning = enriched.aiWarning;
-      if (aiWarning)
+    if (!stage || stage === "enrich")
+      try {
+        const enriched = await enrichPendingStories(
+          supabase,
+          stage ? budget.canStart : undefined,
+          options?.itemLimit,
+        );
+        enrichedStories = enriched.enrichedStories;
+        if (enrichedStories > 0) issueStoriesChanged = true;
+        aiWarning = enriched.aiWarning;
+        if (aiWarning)
+          warnings.push({ source: "AI story writer", message: aiWarning });
+      } catch (error) {
+        aiWarning = getErrorMessage(error);
         warnings.push({ source: "AI story writer", message: aiWarning });
-    } catch (error) {
-      aiWarning = getErrorMessage(error);
-      warnings.push({ source: "AI story writer", message: aiWarning });
-    }
+      }
 
-    try {
-      const illustrations = await generateMissingStoryIllustrations(supabase);
-      generatedImages = illustrations.generatedImages;
-      if (generatedImages > 0) issueStoriesChanged = true;
-      if (illustrations.imageWarning) {
+    if (!stage || stage === "illustrate")
+      try {
+        const illustrations = await generateMissingStoryIllustrations(
+          supabase,
+          stage ? budget.canStart : undefined,
+          options?.itemLimit,
+        );
+        generatedImages = illustrations.generatedImages;
+        illustrationRemaining = illustrations.remaining;
+        if (generatedImages > 0) issueStoriesChanged = true;
+        if (illustrations.imageWarning) {
+          warnings.push({
+            source: "AI illustrations",
+            message: illustrations.imageWarning,
+          });
+        }
+      } catch (error) {
         warnings.push({
           source: "AI illustrations",
-          message: illustrations.imageWarning,
+          message: getErrorMessage(error),
         });
       }
-    } catch (error) {
-      warnings.push({
-        source: "AI illustrations",
-        message: getErrorMessage(error),
-      });
-    }
 
     let draft: Awaited<ReturnType<typeof rebuildMagazineDraft>> | null = null;
     let draftNeedsRebuild = issueStoriesChanged;
@@ -356,7 +411,10 @@ export async function runIngest() {
         }
       }
     }
-    if (draftNeedsRebuild) {
+    if (options?.forceBuild && stage === "build") draftNeedsRebuild = true;
+    const buildDeferred =
+      stage === "build" && draftNeedsRebuild && !budget.canStart();
+    if (draftNeedsRebuild && (!stage || stage === "build") && !buildDeferred) {
       try {
         draft = await rebuildMagazineDraft();
       } catch (error) {
@@ -367,7 +425,39 @@ export async function runIngest() {
       }
     }
 
-    const sourcesProcessed = countSuccessfulSources(sources, failedSourceIds);
+    // Recover requests if the web process stopped after accepting them.
+    if (!stage || stage === "build")
+      try {
+        await processQueuedDraftRebuild(false);
+      } catch (error) {
+        warnings.push({
+          source: "Draft rebuild queue",
+          message: getErrorMessage(error),
+        });
+      }
+
+    let remaining = 0;
+    let nextOffset = offset;
+    if (stage === "collect") {
+      nextOffset = offset + (sourceCompleted ? 1 : 0);
+      remaining = Math.max(0, sourceList.length - nextOffset);
+    } else if (stage === "enrich") {
+      const { count, error } = await supabase
+        .from("stories")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "candidate")
+        .eq("needs_reprocess", true);
+      if (error) throw new Error("Could not count pending stories.");
+      remaining = count ?? 0;
+    } else if (stage === "illustrate") {
+      remaining = illustrationRemaining;
+    } else if (stage === "build") {
+      remaining = buildDeferred ? 1 : 0;
+    }
+    const sourcesProcessed = countSuccessfulSources(
+      sourceBatch,
+      failedSourceIds,
+    );
     const outcome = summarizeIngestOutcome({
       sourcesProcessed,
       sourceErrorCount: sourceErrors.length,
@@ -376,6 +466,15 @@ export async function runIngest() {
     });
     const result = {
       ...outcome,
+      ...(stage && stage !== "collect"
+        ? {
+            ok: stage !== "build" || !draftNeedsRebuild || draft !== null,
+            partial: false,
+          }
+        : {}),
+      stage: stage ?? "all",
+      remaining,
+      nextOffset,
       runId: run.id,
       sourcesProcessed,
       scannedTrustedSourceIds: (sources ?? [])

@@ -1,3 +1,5 @@
+import { pagination, type PageParams } from "@/lib/pagination";
+import { Pagination } from "@/components/pagination";
 import { PageHeading } from "@/components/page-heading";
 import { StoryBoard, type StoryReview } from "@/components/story-board";
 import { Section } from "@/components/ui/section";
@@ -5,7 +7,7 @@ import { siteCopy } from "@/content/site";
 import { requireEditor } from "@/lib/auth/require-editor";
 import { calculateScoreBreakdown } from "@/lib/ingest/scoring";
 import { getDraftEdition } from "@/lib/magazine/build";
-import { fetchAllPages, fetchRowsByIds } from "@/lib/supabase/batched-query";
+import { fetchRowsByIds } from "@/lib/supabase/batched-query";
 import {
   defaultMagazineTemplate,
   readMagazineTemplate,
@@ -14,20 +16,42 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-export default async function StoriesPage() {
+export default async function StoriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<PageParams>;
+}) {
   await requireEditor();
+  const params = await searchParams;
+  const paging = pagination(params);
+  const queryText =
+    typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const section =
+    (["pakistan", "global", "research", "industry"] as const).find(
+      (value) => value === params.section,
+    ) ?? "";
+  const status =
+    (["candidate", "ready", "approved"] as const).find(
+      (value) => value === params.status,
+    ) ?? "";
   const admin = createSupabaseAdminClient();
-  const { data: rows, error } = await fetchAllPages((from, to) =>
-    admin
-      .from("stories")
-      .select(
-        "id, headline, summary, section, status, final_score, reject_reason, verification, is_ai_related, ai_importance, ai_pakistan_relevance, editorial_reason, first_seen_at",
-      )
-      .in("status", ["candidate", "ready", "approved"])
-      .order("final_score", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .range(from, to),
-  );
+  let query = admin
+    .from("stories")
+    .select(
+      "id, headline, summary, section, status, final_score, reject_reason, verification, is_ai_related, ai_importance, ai_pakistan_relevance, editorial_reason, first_seen_at",
+      { count: "exact" },
+    )
+    .in("status", status ? [status] : ["candidate", "ready", "approved"]);
+  if (section) query = query.eq("section", section);
+  if (queryText) query = query.ilike("headline", "%" + queryText + "%");
+  const {
+    data: rows,
+    error,
+    count,
+  } = await query
+    .order("final_score", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: true })
+    .range(paging.from, paging.to);
   if (error) {
     console.error("Could not load stories for review.", error);
     throw new Error("Could not load stories for review.");
@@ -178,9 +202,50 @@ export default async function StoriesPage() {
         title={siteCopy.desk.storiesTitle}
         description="Stories are checked automatically against the publication scope, trusted sources, and numeric claims. Eligible stories enter the draft without individual approval; editors can reject a story or edit its text."
       />
+      <form className="mt-6 flex flex-wrap gap-3" method="get">
+        <input
+          name="q"
+          defaultValue={queryText}
+          placeholder="Search headlines"
+          className="border-line rounded border px-3 py-2"
+        />
+        <select
+          name="section"
+          defaultValue={section}
+          aria-label="Section"
+          className="border-line rounded border px-3"
+        >
+          <option value="">All sections</option>
+          {["pakistan", "global", "research", "industry"].map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+        <select
+          name="status"
+          defaultValue={status}
+          aria-label="Status"
+          className="border-line rounded border px-3"
+        >
+          <option value="">All statuses</option>
+          {["candidate", "ready", "approved"].map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+        <button className="bg-ink rounded px-4 py-2 text-white">Filter</button>
+      </form>
       <div className="mt-10">
         <StoryBoard stories={stories} sections={template.sections} />
       </div>
+      <Pagination
+        path="/desk/stories"
+        params={params}
+        {...paging}
+        total={count ?? 0}
+      />
     </Section>
   );
 }

@@ -1,6 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import {
+  queueDraftRebuild,
+  processQueuedDraftRebuild,
+} from "@/lib/magazine/rebuild-queue";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { siteCopy } from "@/content/site";
@@ -330,9 +335,9 @@ export async function setImageApproval(formData: FormData) {
     .maybeSingle();
   if (lookupError || !image)
     throw new Error("Could not find that illustration.");
-  if (image.license !== "own") {
+  if (image.license !== "own" && image.license !== "source_courtesy") {
     throw new Error(
-      "Only publication-owned illustrations can be approved here.",
+      "Only publication illustrations and credited source photos can be reviewed here.",
     );
   }
 
@@ -341,8 +346,8 @@ export async function setImageApproval(formData: FormData) {
     .from("images")
     .update({ approved })
     .eq("id", image.id)
-    .eq("license", "own");
-  if (error) throw new Error("Could not save the illustration review.");
+    .eq("license", image.license);
+  if (error) throw new Error("Could not save the image review.");
 
   if (image.story_id) {
     const { data: story, error: storyError } = await admin
@@ -406,6 +411,8 @@ export async function saveDraftTemplateAction(formData: FormData) {
           .map((name) => name.trim())
           .filter(Boolean)
       : [],
+    editorNoteTitle: formData.get("editorNoteTitle") ?? "",
+    editorNoteSubtitle: formData.get("editorNoteSubtitle") ?? "",
     theme: formData.get("theme"),
     sections,
   });
@@ -623,7 +630,8 @@ export async function sendPublishedIssueEmailAction(
 
 export async function rebuildDraftAction() {
   await requireEditor();
-  await rebuildAndDispatchDraft();
+  await queueDraftRebuild();
+  after(() => processQueuedDraftRebuild(true));
   revalidatePath("/desk");
   revalidatePath("/desk/stories");
 }
@@ -672,4 +680,69 @@ export async function publishDraftAction(formData: FormData) {
   revalidatePath("/desk");
   revalidatePath("/desk/issues");
   redirect("/desk/issues?published=1");
+}
+
+export async function approveSourcePhotoAction(formData: FormData) {
+  await requireEditor();
+  const articleId = storyIdSchema.safeParse(formData.get("articleId"));
+  const photo = formData.get("photo");
+  if (
+    !articleId.success ||
+    !(photo instanceof File) ||
+    formData.get("rights") !== "confirmed"
+  ) {
+    throw new Error(
+      "Choose a photo and confirm permission and the people pictured.",
+    );
+  }
+  const extension =
+    photo.type === "image/png"
+      ? "png"
+      : photo.type === "image/jpeg"
+        ? "jpg"
+        : null;
+  if (!extension || !photo.size || photo.size > 800_000) {
+    throw new Error("Choose a JPEG or PNG smaller than 800 KB.");
+  }
+  const admin = createSupabaseAdminClient();
+  const { data: article, error: articleError } = await admin
+    .from("articles")
+    .select("story_id, source_id, url, og_image_url")
+    .eq("id", articleId.data)
+    .maybeSingle();
+  if (articleError || !article?.story_id || !article.og_image_url) {
+    throw new Error("This article has no linked story or source photo.");
+  }
+  const { data: source, error: sourceError } = await admin
+    .from("sources")
+    .select("name, trusted")
+    .eq("id", article.source_id)
+    .maybeSingle();
+  if (sourceError || !source?.trusted)
+    throw new Error("Choose a trusted source.");
+  const { randomUUID } = await import("node:crypto");
+  const path = `${article.story_id}/${randomUUID()}.${extension}`;
+  const { error: uploadError } = await admin.storage
+    .from("drafts")
+    .upload(path, photo, {
+      contentType: photo.type,
+      upsert: false,
+    });
+  if (uploadError) throw new Error("Could not store the photo.");
+  const { error: insertError } = await admin.from("images").insert({
+    story_id: article.story_id,
+    storage_path: path,
+    credit: `Photo courtesy: ${source.name}`,
+    license: "source_courtesy",
+    source_url: article.url,
+    approved: true,
+  });
+  if (insertError) {
+    await admin.storage.from("drafts").remove([path]);
+    throw new Error("Could not save the photo credit.");
+  }
+  await invalidateCurrentDraftArtifacts();
+  await rebuildAndDispatchDraft();
+  revalidatePath("/desk/images");
+  revalidatePath("/desk");
 }

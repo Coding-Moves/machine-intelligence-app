@@ -1,3 +1,4 @@
+import { selectStoryImages } from "@/lib/magazine/story-images";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchRowsByIds } from "@/lib/supabase/batched-query";
@@ -120,9 +121,9 @@ export async function POST(request: Request) {
       ? await fetchRowsByIds(storyIds, (ids, from, to) =>
           admin
             .from("images")
-            .select("story_id, storage_path")
+            .select("id, story_id, storage_path, credit, license")
             .in("story_id", ids)
-            .eq("license", "own")
+            .in("license", ["own", "source_courtesy"])
             .eq("approved", true)
             .or(
               "storage_path.ilike.%.png,storage_path.ilike.%.jpg,storage_path.ilike.%.jpeg",
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
     if (imagesError)
       throw new Error("Could not find approved issue illustrations.");
     const issueImages = await Promise.all(
-      (images ?? []).flatMap((image) => {
+      selectStoryImages(images ?? []).flatMap((image) => {
         const fileName = magazineImageFileName(
           image.story_id,
           image.storage_path,

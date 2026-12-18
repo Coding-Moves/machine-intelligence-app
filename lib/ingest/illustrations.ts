@@ -46,7 +46,7 @@ async function createIllustration(
   const { error: insertError } = await admin.from("images").insert({
     story_id: story.id,
     storage_path: storagePath,
-    credit: "AI-generated illustration (Google Gemini)",
+    credit: "Illustration: AI-generated",
     license: "own",
     approved: true,
   });
@@ -56,69 +56,90 @@ async function createIllustration(
   }
 }
 
-export async function generateMissingStoryIllustrations(admin: AdminClient) {
+export async function generateMissingStoryIllustrations(
+  admin: AdminClient,
+  canStart: () => boolean = () => true,
+  limit = MAX_ILLUSTRATIONS_PER_RUN,
+) {
   const { GEMINI_API_KEY } = getServerEnv();
   if (!GEMINI_API_KEY) {
-    return { generatedImages: 0, imageWarning: null };
+    return { generatedImages: 0, imageWarning: null, remaining: 0 };
   }
 
-  const { data: candidates, error: candidateError } = await admin
-    .from("stories")
-    .select("id, headline, summary")
-    .in("status", ["ready", "approved"])
-    .eq("is_ai_related", true)
-    .not("summary", "is", null)
-    .order("final_score", { ascending: false, nullsFirst: false })
-    .limit(100);
-  if (candidateError) {
-    return {
-      generatedImages: 0,
-      imageWarning: "Could not find AI stories waiting for illustrations.",
-    };
+  const batchSize = Math.max(1, Math.min(MAX_ILLUSTRATIONS_PER_RUN, limit));
+  const waiting: { id: string; headline: string; summary: string }[] = [];
+  const pageSize = 100;
+  let offset = 0;
+  let scanComplete = false;
+  while (waiting.length <= batchSize && canStart()) {
+    const { data: candidates, error } = await admin
+      .from("stories")
+      .select("id, headline, summary")
+      .in("status", ["ready", "approved"])
+      .eq("is_ai_related", true)
+      .not("summary", "is", null)
+      .order("final_score", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) {
+      return {
+        generatedImages: 0,
+        imageWarning: "Could not find stories waiting for illustrations.",
+        remaining: 1,
+      };
+    }
+    if (!candidates?.length) {
+      scanComplete = true;
+      break;
+    }
+    const { data: existing, error: imageError } = await admin
+      .from("images")
+      .select("story_id")
+      .in(
+        "story_id",
+        candidates.map((story) => story.id),
+      )
+      .in("license", ["own", "source_courtesy"]);
+    if (imageError) {
+      return {
+        generatedImages: 0,
+        imageWarning: "Could not check existing illustrations.",
+        remaining: 1,
+      };
+    }
+    const withImages = new Set((existing ?? []).map((image) => image.story_id));
+    for (const story of candidates) {
+      if (!withImages.has(story.id) && story.summary) {
+        waiting.push({
+          id: story.id,
+          headline: story.headline,
+          summary: story.summary,
+        });
+        if (waiting.length > batchSize) break;
+      }
+    }
+    offset += candidates.length;
+    if (candidates.length < pageSize) {
+      scanComplete = true;
+      break;
+    }
   }
-  if (!candidates?.length) return { generatedImages: 0, imageWarning: null };
-
-  const { data: existingImages, error: imageLookupError } = await admin
-    .from("images")
-    .select("story_id")
-    .in(
-      "story_id",
-      candidates.map((story) => story.id),
-    )
-    .eq("license", "own");
-  if (imageLookupError) {
-    return {
-      generatedImages: 0,
-      imageWarning: "Could not check which stories already have illustrations.",
-    };
-  }
-
-  const storiesWithImages = new Set(
-    (existingImages ?? []).map((image) => image.story_id),
-  );
-  const toIllustrate = candidates
-    .filter((story) => !storiesWithImages.has(story.id) && story.summary)
-    .slice(0, MAX_ILLUSTRATIONS_PER_RUN);
-  if (!toIllustrate.length) return { generatedImages: 0, imageWarning: null };
 
   const ai = new GoogleGenAI(createIllustrationClientConfig(GEMINI_API_KEY));
   let generatedImages = 0;
   const warnings: string[] = [];
-  for (const story of toIllustrate) {
+  for (const story of waiting.slice(0, batchSize)) {
+    if (!canStart()) break;
     try {
-      await createIllustration(ai, admin, {
-        id: story.id,
-        headline: story.headline,
-        summary: story.summary!,
-      });
+      await createIllustration(ai, admin, story);
       generatedImages += 1;
     } catch (error) {
       warnings.push(cleanError(error));
     }
   }
-
   return {
     generatedImages,
+    remaining: Math.max(waiting.length - generatedImages, scanComplete ? 0 : 1),
     imageWarning: warnings.length
       ? `${warnings.length} illustration task(s) will be retried later: ${warnings.join("; ")}`
       : null,
