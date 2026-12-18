@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
-import { deflateSync } from "node:zlib";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import test from "node:test";
 import { renderMagazineTex } from "../lib/magazine/render.ts";
 import {
@@ -9,34 +8,6 @@ import {
 } from "../lib/magazine/editorial-text.ts";
 import { collapseDuplicateStories } from "../lib/magazine/dedupe.ts";
 import { pagination } from "../lib/pagination.ts";
-
-function png() {
-  function chunk(type, data) {
-    const content = Buffer.concat([Buffer.from(type), data]);
-    let crc = 0xffffffff;
-    for (const byte of content) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++)
-        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
-    const result = Buffer.alloc(12 + data.length);
-    result.writeUInt32BE(data.length);
-    content.copy(result, 4);
-    result.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 8 + data.length);
-    return result;
-  }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(1, 0);
-  header.writeUInt32BE(1, 4);
-  header[8] = 8;
-  header[9] = 6;
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(Buffer.from([0, 24, 96, 140, 255]))),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
 
 const sections = [
   { id: "pakistan", label: "Pakistan", slots: 3 },
@@ -146,8 +117,8 @@ test("print layout includes links, tables, credits and clean headings", async ()
   }
   if (process.env.WRITE_LATEX_SMOKE === "1") {
     await mkdir("latex/images", { recursive: true });
-    for (const story of input.stories.slice(0, 3))
-      await writeFile(`latex/${story.imagePath}`, png());
+    for (const [index, story] of input.stories.slice(0, 3).entries())
+      await writeFile(`latex/${story.imagePath}`, await readFile(new URL(`./fixtures/magazine/illustration-${index + 1}.png`, import.meta.url)));
     await writeFile("latex/generated-render-smoke.tex", tex);
   }
 });
