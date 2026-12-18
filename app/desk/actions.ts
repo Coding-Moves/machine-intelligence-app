@@ -15,7 +15,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchRowsByIds } from "@/lib/supabase/batched-query";
 import {
   invalidateCurrentDraftArtifacts,
-  rebuildMagazineDraft,
   refreshDraftTex,
   saveDraftEditorNote,
   saveDraftTemplate,
@@ -51,11 +50,6 @@ const storySectionSchema = z.enum([
   "research",
   "industry",
 ]);
-
-async function rebuildAndDispatchDraft() {
-  const rebuilt = await rebuildMagazineDraft();
-  await dispatchDraftCompile(rebuilt.editionId);
-}
 
 async function refreshAndDispatchDraft(editionId: string) {
   await refreshDraftTex(editionId);
@@ -226,7 +220,8 @@ export async function setStoryStatus(formData: FormData) {
   if (error || !updatedStory)
     throw new Error("Could not save the story review decision.");
   if (story.status === "ready" || story.status === "approved") {
-    await rebuildAndDispatchDraft();
+    await queueDraftRebuild();
+    after(() => processQueuedDraftRebuild(true));
   }
   revalidatePath("/desk/stories");
   revalidatePath("/desk/quarantine");
@@ -312,7 +307,8 @@ export async function saveStoryEdit(formData: FormData) {
   if (error || !updatedStory)
     throw new Error("Could not save the story changes.");
   if (story.status === "ready" || story.status === "approved")
-    await rebuildAndDispatchDraft();
+    await queueDraftRebuild();
+  after(() => processQueuedDraftRebuild(true));
   revalidatePath("/desk/stories");
   revalidatePath("/desk");
 }
@@ -358,7 +354,8 @@ export async function setImageApproval(formData: FormData) {
     if (storyError) throw new Error("Could not load the illustration's story.");
     if (story?.status === "ready" || story?.status === "approved") {
       await invalidateCurrentDraftArtifacts();
-      await rebuildAndDispatchDraft();
+      await queueDraftRebuild();
+      after(() => processQueuedDraftRebuild(true));
     }
   }
 
@@ -432,8 +429,8 @@ export async function saveDraftTemplateAction(formData: FormData) {
     template: template.data,
   });
   if (sectionLayoutChanged(current.sections, template.data.sections)) {
-    const rebuilt = await rebuildMagazineDraft({ preserveEditorNote: true });
-    await dispatchDraftCompile(rebuilt.editionId);
+    await queueDraftRebuild({ preserveEditorNote: true });
+    after(() => processQueuedDraftRebuild(true));
   } else {
     await refreshAndDispatchDraft(editionId);
   }
@@ -742,7 +739,8 @@ export async function approveSourcePhotoAction(formData: FormData) {
     throw new Error("Could not save the photo credit.");
   }
   await invalidateCurrentDraftArtifacts();
-  await rebuildAndDispatchDraft();
+  await queueDraftRebuild();
+  after(() => processQueuedDraftRebuild(true));
   revalidatePath("/desk/images");
   revalidatePath("/desk");
 }
