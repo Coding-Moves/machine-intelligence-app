@@ -30,17 +30,41 @@
     \fill[navy] (current page.south west) rectangle (current page.north east);
     \fill[redaccent] (current page.south west) rectangle ([xshift=8mm]current page.north west);
   \end{tikzpicture}}
+\newsavebox{\MIimagebox}
+\newsavebox{\MItocbox}
+\colorlet{coverlight}{accent!35!white}
+\newcommand{\MIcoverPage}{%
+  \MInavyPage
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[redaccent] (current page.south west) rectangle ([yshift=18mm]current page.south east);
+    \node[anchor=center,text=white,align=center] at ([yshift=9mm]current page.south)
+      {\small Department of Artificial Intelligence\\\scriptsize NFC Institute of Engineering and Technology, Multan};
+  \end{tikzpicture}}
+\newcommand{\MIbackPage}{%
+  \MInavyPage
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[coverlight,line width=0.5pt] ([xshift=12mm,yshift=12mm]current page.south west)
+      rectangle ([xshift=-12mm,yshift=-12mm]current page.north east);
+  \end{tikzpicture}}
 \newcommand{\MIframe}[2]{%
   \IfFileExists{#1}{%
+    \sbox{\MIimagebox}{\includegraphics{#1}}%
+    \pgfmathsetlengthmacro{\MIimagewidth}{max(\linewidth,#2*\wd\MIimagebox/\ht\MIimagebox)}%
+    \pgfmathsetlengthmacro{\MIhalfheight}{#2/2}%
     \begin{tcolorbox}[enhanced,boxrule=1pt,colframe=accent,colback=lightblue,
-      arc=3mm,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,
-      height=#2,fill overzoom image={#1}]\end{tcolorbox}}{}}
+      arc=3mm,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt]
+      \begin{tikzpicture}
+        \clip (0,0) rectangle (\linewidth,#2);
+        \node[inner sep=0pt] at (0.5\linewidth,\MIhalfheight)
+          {\includegraphics[width=\MIimagewidth]{#1}};
+      \end{tikzpicture}
+    \end{tcolorbox}}{}}
 \newcommand{\MIband}[2]{%
   \Needspace{4\baselineskip}
   \begin{tcolorbox}[enhanced,boxrule=0pt,arc=1mm,colback=navy,colframe=navy,
       borderline west={3pt}{0pt}{redaccent},left=5mm,right=3mm,top=2mm,bottom=2mm]
     {\color{white}\large\bfseries #1}\hfill
-    {\color{lightblue}\scriptsize #2\quad\hyperref[contents]{Back to contents}}
+    {\color{lightblue}\scriptsize #2\quad{\hypersetup{linkcolor=white}\hyperref[contents]{Back to contents}}}
   \end{tcolorbox}}
 \newcommand{\MIanalysis}[1]{%
   \begin{tcolorbox}[breakable,colback=lightred,colframe=redaccent,arc=2mm,boxrule=0.5pt]

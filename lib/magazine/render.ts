@@ -113,13 +113,13 @@ function cover(
   const [firstWord, ...rest] = template.publicationName.split(/\s+/);
   const secondLine = rest.join(" ");
   return [
-    "\\thispagestyle{empty}\\noindent\\MInavyPage",
+    "\\thispagestyle{empty}\\noindent\\MIcoverPage",
     "{\\color{lightblue}\\scriptsize NFC IET MULTAN \\textbar\\ AI DEPARTMENT}\\hfill",
     `{\\color{lightblue}\\scriptsize ${tex(title.toLocaleUpperCase())}}\\par`,
     "\\vspace{0.35cm}",
-    `{\\color{white}\\fontsize{34}{38}\\selectfont\\bfseries ${tex(firstWord)}\\par}`,
+    `{\\color{white}\\fontsize{42}{46}\\selectfont\\bfseries ${tex(firstWord)}\\par}`,
     secondLine
-      ? `{\\color{lightblue}\\fontsize{34}{38}\\selectfont\\bfseries ${tex(secondLine)}\\par}`
+      ? `{\\color{coverlight}\\fontsize{42}{46}\\selectfont\\bfseries ${tex(secondLine)}\\par}`
       : "",
     `{\\color{white}\\itshape ${tex(template.coverSubtitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize ${tex(template.coverTagline)}\\par}`,
@@ -135,10 +135,6 @@ function cover(
     "\\end{tcolorbox}",
     `{\\color{lightblue}\\scriptsize Academic supervision: ${tex(template.supervisorName)}, ${tex(template.supervisorTitle)}\\par}`,
     `{\\color{lightblue}\\scriptsize Student editors: ${template.editors.map(tex).join(" \\textbar\\ ")}\\par}`,
-    "\\vfill",
-    "\\begin{tcolorbox}[colback=redaccent,colframe=redaccent,arc=0mm,boxrule=0pt]",
-    "{\\centering\\color{white}\\small Department of Artificial Intelligence / NFC Institute of Engineering & Technology, Multan\\par}",
-    "\\end{tcolorbox}",
     "\\clearpage",
   ]
     .join("\n")
@@ -188,20 +184,27 @@ function editorPage(
     note.trim()
       ? paragraphs(note)
       : "The editorial note has not been drafted yet.",
-    `{\\small\\bfseries ${tex(template.supervisorName)}}\\par{\\small ${tex(template.supervisorTitle)}}\\par`,
+    `\\par{\\small\\bfseries ${tex(template.supervisorName)}}\\par{\\small ${tex(template.supervisorTitle)}}\\par`,
   ].join("\n");
   const heading = [
     "\\MIband{EDITOR'S NOTE}{A message from the editorial desk}",
     "\\markright{Editor's note - NFC IET Multan, AI Department}",
   ].join("\n");
-  if (entries.length <= 8 && note.length <= 700) {
+  if (note.length <= 700) {
     return [
       heading,
+      "\\sbox{\\MItocbox}{\\begin{minipage}[t]{0.42\\linewidth}\\vspace{0pt}",
+      contents(entries, template),
+      "\\end{minipage}}",
+      "\\ifdim\\dimexpr\\ht\\MItocbox+\\dp\\MItocbox\\relax<0.72\\textheight",
       "\\noindent\\begin{minipage}[t]{0.54\\linewidth}\\vspace{0pt}",
       noteText,
-      "\\end{minipage}\\hfill\\begin{minipage}[t]{0.42\\linewidth}\\vspace{0pt}",
+      "\\end{minipage}\\hfill\\usebox{\\MItocbox}\\clearpage",
+      "\\else",
+      noteText,
+      "\\clearpage\\MIband{CONTENTS}{Issue guide}\\begin{multicols}{2}",
       contents(entries, template),
-      "\\end{minipage}\\clearpage",
+      "\\end{multicols}\\clearpage\\fi",
     ].join("\n");
   }
   return [
@@ -268,8 +271,8 @@ function storyText(story: RenderStory, presentation: string) {
     "\\Needspace{6\\baselineskip}",
     `\\phantomsection\\label{story-${story.id}}`,
     `{\\color{redaccent}\\Large\\bfseries ${headlineTex(story.headline)}\\par}`,
-    `{\\color{accent}\\scriptsize\\bfseries ${tex(story.section.toUpperCase())} \\textbar\\ ${presentation === "feature" ? "FEATURE" : "BRIEF"}}\\par`,
-    story.deck ? `{\\itshape\\color{accent} ${tex(story.deck)}\\par}` : "",
+    `{\\color{accent}\\scriptsize\\bfseries ${tex(story.section.toUpperCase())} \\textbar\\ ${presentation === "feature" ? "FEATURE" : presentation === "brief" ? "BRIEF" : "REPORT"}}\\par`,
+    story.deck ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}\\par}` : "",
     presentation === "feature" ? image(story, "8cm") : "",
     "\\begin{multicols}{2}",
     presentation !== "feature" ? image(story, "4.2cm") : "",
@@ -319,7 +322,7 @@ function references(
 
 function backCover(template: MagazineTemplate, title: string) {
   return [
-    "\\clearpage\\thispagestyle{empty}\\noindent\\MInavyPage",
+    "\\clearpage\\thispagestyle{empty}\\noindent\\MIbackPage",
     "\\begin{center}\\vspace*{3cm}",
     "{\\color{white}\\Huge\\bfseries Machine\\par}",
     "{\\color{lightblue}\\Huge\\bfseries Intelligence\\par}",
@@ -369,7 +372,7 @@ export async function renderMagazineTex(input: {
               [
                 `\\phantomsection\\label{story-${story.id}}{\\color{redaccent}\\bfseries ${headlineTex(story.headline)}}\\par`,
                 story.deck
-                  ? `{\\itshape\\color{accent} ${tex(story.deck)}}\\par`
+                  ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}}\\par`
                   : "",
                 paragraphs(story.summary),
                 factTable(story),
