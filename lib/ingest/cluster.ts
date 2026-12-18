@@ -53,6 +53,11 @@ const COMMON_TITLE_WORDS = new Set([
   "stocks",
   "the",
   "retreat",
+  "rise",
+  "brings",
+  "back",
+  "asian",
+  "chip",
 ]);
 
 export interface ClusterCandidate {

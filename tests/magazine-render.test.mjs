@@ -6,6 +6,7 @@ import {
   normalizeEditorialText,
   isStatementHeadline,
 } from "../lib/magazine/editorial-text.ts";
+import { sameNamedEvent } from "../lib/ingest/cluster.ts";
 import { collapseDuplicateStories } from "../lib/magazine/dedupe.ts";
 import { pagination } from "../lib/pagination.ts";
 
@@ -29,15 +30,31 @@ const template = {
   sections,
 };
 
+const headlines = [
+  "University team tests Urdu speech recognition in classrooms",
+  "Researchers compare smaller language models for public services",
+  "New dataset helps measure flood prediction in river basins",
+  "Local robotics lab shares an open teaching platform",
+  "Students evaluate computer vision in crop monitoring",
+  "Regional institute publishes a guide to data science practice",
+  "Research group measures energy use in model training",
+  "Software teams test accessibility tools for developers",
+  "Teachers explore feedback tools for programming courses",
+  "Researchers study how language models handle local idioms",
+  "Open research project maps air quality with low cost sensors",
+  "Engineering students demonstrate a mobile navigation prototype",
+  "University hosts workshop on responsible model evaluation",
+  "Research team publishes a benchmark for document reading",
+  "New computing curriculum adds practical data analysis",
+  "Students compare image models on a shared dataset",
+];
+
 function fixture(length) {
   const stories = Array.from({ length }, (_, index) => {
     const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
     return {
       id,
-      headline:
-        index === 0
-          ? "Can AI help students?"
-          : `Computing research update ${index + 1}`,
+      headline: index === 0 ? "Can AI help students?" : headlines[index % headlines.length],
       deck: "A closer look at the findings",
       section: sections[index % 4].id,
       summary:
@@ -163,4 +180,10 @@ test("pagination bounds and duplicate source preservation", () => {
   assert.equal(result.length, 1);
   assert.equal(result[0].sources.length, 2);
   assert.equal(result[0].imagePath, "images/example.png");
+});
+
+test("related event headlines group while unrelated partnerships stay separate", () => {
+  assert.equal(sameNamedEvent("Nvidia reinstates Jensen Huang as CEO", "Nvidia stocks retreat after Huang's return"), true);
+  assert.equal(sameNamedEvent("Nvidia reinstates Jensen Huang as CEO", "Asian chip stocks rise as Nvidia brings back Huang"), true);
+  assert.equal(sameNamedEvent("OpenAI and Chile announce a research partnership", "OpenAI and NATO discuss research priorities"), false);
 });
