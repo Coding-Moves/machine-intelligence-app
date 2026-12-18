@@ -46,7 +46,7 @@ async function createIllustration(
   const { error: insertError } = await admin.from("images").insert({
     story_id: story.id,
     storage_path: storagePath,
-    credit: "AI-generated illustration (Google Gemini)",
+    credit: "Illustration: AI-generated",
     license: "own",
     approved: true,
   });

@@ -1,4 +1,4 @@
-import { setImageApproval } from "@/app/desk/actions";
+import { approveSourcePhotoAction, setImageApproval } from "@/app/desk/actions";
 import Image from "next/image";
 import { pagination, type PageParams } from "@/lib/pagination";
 import { Pagination } from "@/components/pagination";
@@ -27,10 +27,13 @@ export default async function ImagesPage({
     count,
   } = await admin
     .from("images")
-    .select("id, story_id, storage_path, credit, approved, created_at", {
-      count: "exact",
-    })
-    .eq("license", "own")
+    .select(
+      "id, story_id, storage_path, credit, license, approved, created_at",
+      {
+        count: "exact",
+      },
+    )
+    .in("license", ["own", "source_courtesy"])
     .order("created_at", { ascending: false })
     .order("id")
     .range(paging.from, paging.to);
@@ -69,6 +72,29 @@ export default async function ImagesPage({
     return image ? [{ ...image, url: signed.signedUrl }] : [];
   });
 
+  const { data: photoArticles, error: photoArticlesError } = await admin
+    .from("articles")
+    .select("id, title, url, og_image_url, source_id")
+    .not("story_id", "is", null)
+    .not("og_image_url", "is", null)
+    .order("fetched_at", { ascending: false })
+    .limit(20);
+  if (photoArticlesError)
+    throw new Error("Could not load source photo candidates.");
+  const sourceIds = [
+    ...new Set((photoArticles ?? []).map((article) => article.source_id)),
+  ];
+  const { data: photoSources, error: photoSourcesError } = sourceIds.length
+    ? await admin
+        .from("sources")
+        .select("id, name, trusted")
+        .in("id", sourceIds)
+    : { data: [], error: null };
+  if (photoSourcesError) throw new Error("Could not load photo sources.");
+  const sourceById = new Map(
+    (photoSources ?? []).map((source) => [source.id, source]),
+  );
+
   return (
     <Section>
       <PageHeading
@@ -83,6 +109,69 @@ export default async function ImagesPage({
         images are not copied because a trusted news source does not
         automatically grant image reuse rights.
       </p>
+      <div className="mt-10 space-y-4">
+        <h2 className="font-serif text-2xl">Source photo review</h2>
+        <p className="text-muted max-w-3xl text-sm leading-6">
+          Open the original article and photo. If you have permission to reuse
+          that exact photo and have checked the people pictured, save it as a
+          JPEG or PNG and upload it here. Approved photos replace the AI
+          illustration in the next draft, with the source credited.
+        </p>
+        {(photoArticles ?? [])
+          .filter((article) => sourceById.get(article.source_id)?.trusted)
+          .map((article) => (
+            <article
+              key={article.id}
+              className="border-line space-y-3 rounded-xl border bg-white p-5"
+            >
+              <h3 className="font-serif text-lg">{article.title}</h3>
+              <p className="text-muted text-sm">
+                {sourceById.get(article.source_id)?.name}
+              </p>
+              <div className="flex flex-wrap gap-4 text-sm underline">
+                <a href={article.url} target="_blank" rel="noreferrer">
+                  Open article
+                </a>
+                <a
+                  href={article.og_image_url ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open source photo
+                </a>
+              </div>
+              <form action={approveSourcePhotoAction} className="space-y-3">
+                <input type="hidden" name="articleId" value={article.id} />
+                <label className="block text-sm">
+                  Photo file, JPEG or PNG up to 800 KB
+                  <input
+                    required
+                    name="photo"
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    className="mt-2 block text-sm"
+                  />
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    required
+                    type="checkbox"
+                    name="rights"
+                    value="confirmed"
+                  />
+                  I have permission to reuse this photo and have reviewed the
+                  people pictured.
+                </label>
+                <Button type="submit" busyLabel="Saving photo…">
+                  Approve source photo
+                </Button>
+              </form>
+            </article>
+          ))}
+        {!photoArticles?.length && (
+          <p className="text-muted text-sm">No source photo candidates yet.</p>
+        )}
+      </div>
       <div className="mt-10">
         {!visible.length ? (
           <EmptyState
@@ -104,7 +193,7 @@ export default async function ImagesPage({
                     src={image.url}
                     alt={
                       story
-                        ? `AI-generated illustration for ${story.headline}`
+                        ? `Editorial image for ${story.headline}`
                         : "AI-generated editorial illustration"
                     }
                     width={960}
@@ -117,7 +206,7 @@ export default async function ImagesPage({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold tracking-wide uppercase">
                         {image.approved
-                          ? "Included automatically"
+                          ? "Included in issue"
                           : "Excluded from issue"}
                       </span>
                       <span className="text-muted text-xs">
@@ -147,8 +236,8 @@ export default async function ImagesPage({
                         busyLabel="Updating illustration…"
                       >
                         {image.approved
-                          ? "Exclude illustration"
-                          : "Include in issue"}
+                          ? "Exclude image"
+                          : "Include image in issue"}
                       </Button>
                     </form>
                   </div>
