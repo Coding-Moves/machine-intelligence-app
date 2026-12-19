@@ -107,14 +107,13 @@ export function escapeTex(value: string) {
     (character) => unicodeMathReplacements[character],
   );
   const removed = new Set<string>();
-  const tex = mapped
-    .replace(
-      /[^\x09\x0a\x0d\x20-\x7e\u00a0-\u00ff\u2020-\u2022\u2030\u20ac\u2122]/gu,
-      (character) => {
-        removed.add(character);
-        return "";
-      },
-    )
-    .replace(/ {2,}/g, " ");
+  const supported = /^[\x09\x0a\x0d\x20-\x7e\u00a0-\u017f\u2020-\u2022\u2030\u20ac\u2122]$/u;
+  const tex = Array.from(mapped, (character) => {
+    if (supported.test(character)) return character;
+    const latinForm = character.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (/^[A-Za-z\u00c0-\u017f]$/u.test(latinForm)) return latinForm;
+    removed.add(character);
+    return "";
+  }).join("").replace(/ {2,}/g, " ");
   return { tex, removedCharacters: [...removed] };
 }

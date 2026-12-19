@@ -63,7 +63,7 @@ function fixture(length) {
       deck: "A closer look at the findings",
       section: sections[index % 4].id,
       summary:
-        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”, Pakistan پاکستان and emoji 😀.",
+        "Researchers report a new computing method, with results in the published study. The team describes its limits — including the range 20–36. Special characters: & % $ # _ { } ~ ^ \\ and Greek β, smart quotes “study”, Pakistan پاکستان and emoji 😀. President Erdoğan met Łukasz in Kraków.",
       editorialReason:
         "Students in Pakistan can examine the method in their coursework.",
       finalScore: 8,
@@ -138,6 +138,14 @@ test("PDF escaping retains supported text and reports removed code points once",
     1,
   );
   assert.ok(result.removedCharacters.includes("東"));
+});
+
+test("PDF escaping preserves Latin letters and folds unsupported accents", () => {
+  const result = escapeTex("Erdoğan Łukasz Kraków ș پاکستان 😀");
+  assert.equal(result.tex, "Erdoğan Łukasz Kraków s ");
+  assert.ok(result.removedCharacters.includes("پ"));
+  assert.ok(result.removedCharacters.includes("😀"));
+  assert.ok(!result.removedCharacters.includes("ș"));
 });
 
 test("print layout includes links, tables, credits and clean headings", async () => {
