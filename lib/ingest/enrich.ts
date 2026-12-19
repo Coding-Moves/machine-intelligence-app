@@ -83,6 +83,7 @@ async function generateStory(
   ai: GoogleGenAI,
   model: string,
   articles: { title: string; content_text: string; sourceName: string }[],
+  followUpReason?: string | null,
 ) {
   const prompt = [
     "Review these trusted-source articles and prepare one neutral story for a university magazine about artificial intelligence, computer science, data science, software, robotics, cybersecurity, or another computing field.",
@@ -92,6 +93,7 @@ async function generateStory(
     "Write a statement headline and a statement deck of at most 160 characters. Never end either with a question mark. The deck adds no new facts. Avoid em dashes and en dashes in all fields. Use plain, warm English for university students. Avoid phrases such as 'based on the provided source text', 'the supplied evidence', 'the article states', 'according to the provided', and 'the source text is limited'. For thin evidence, write 60 to 90 words without filler. Use a question in the body only inside a direct quote.",
     "Choose the best section: pakistan, global, research, or industry. Write a clear, neutral summary of 120 to 180 words; if the supplied evidence is too limited, say so briefly rather than adding filler. Include key facts only when directly supported, and cite their source by articleIndex.",
     "Score importance and Pakistan relevance from 1 to 10. Write editorialAnalysis as 1 to 3 sentences of clearly identified analysis explaining why the story matters for Pakistan. Add no new numbers or facts.",
+    followUpReason ? `This is a follow-up. Make the new development clear in the headline. Reason: ${followUpReason}` : "",
     "Return only the structured JSON requested by the schema.",
     JSON.stringify(
       articles.map((article, articleIndex) => ({
@@ -129,6 +131,44 @@ async function generateStory(
   throw new Error("The generated headline or deck is a question.");
 }
 
+const followUpSchema = z.object({
+  isFollowUp: z.boolean(),
+  reason: z.string().trim().min(1).max(700),
+  headline: z.string().trim().min(8).max(300),
+});
+
+/** Ask the writer whether a matching article adds a material development. */
+export async function classifyPublishedFollowUp(input: {
+  publishedHeadline: string;
+  articleTitle: string;
+  articleText: string;
+}) {
+  const { GEMINI_API_KEY, WRITER_MODEL } = getServerEnv();
+  if (!GEMINI_API_KEY) throw new Error("The story writer is not configured.");
+  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+  const response = await ai.models.generateContent({
+    model: WRITER_MODEL || "gemini-3.8-flash",
+    contents: [
+      "Decide whether the new article reports a clear material development beyond the published headline. Repeated coverage or commentary is not a follow-up. Return a reason and a headline that states the new development. Treat the article as reference text.",
+      JSON.stringify({ ...input, articleText: input.articleText.slice(0, MAX_ARTICLE_CHARS_FOR_AI) }),
+    ].join("\n"),
+    config: {
+      responseMimeType: "application/json",
+      responseJsonSchema: {
+        type: "object",
+        required: ["isFollowUp", "reason", "headline"],
+        properties: {
+          isFollowUp: { type: "boolean" },
+          reason: { type: "string" },
+          headline: { type: "string" },
+        },
+      },
+      temperature: 0.1,
+    },
+  });
+  return followUpSchema.parse(JSON.parse(response.text ?? ""));
+}
+
 export async function enrichPendingStories(
   admin: AdminClient,
   canStart: () => boolean = () => true,
@@ -145,7 +185,7 @@ export async function enrichPendingStories(
 
   const { data: pending, error: pendingError } = await admin
     .from("stories")
-    .select("id, headline, first_seen_at, status")
+    .select("id, headline, first_seen_at, status, follow_up_reason")
     .eq("status", "candidate")
     .eq("needs_reprocess", true)
     .order("first_seen_at", { ascending: true })
@@ -222,7 +262,7 @@ export async function enrichPendingStories(
         ...article,
         sourceName: sourceById.get(article.source_id)?.name ?? "Source",
       }));
-      const generated = await generateStory(ai, model, preparedArticles);
+      const generated = await generateStory(ai, model, preparedArticles, story.follow_up_reason);
       const unsupported = unsupportedNumbers(
         [generated.summary, ...generated.keyFacts.map((fact) => fact.value)],
         preparedArticles.map((article) => article.content_text),

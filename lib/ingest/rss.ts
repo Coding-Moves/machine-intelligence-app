@@ -42,7 +42,7 @@ export function filterArticlesToIssueWindow(
 
   return articles.filter(
     (article) =>
-      !article.publishedAt || Date.parse(article.publishedAt) >= cutoff,
+      Boolean(article.publishedAt && Date.parse(article.publishedAt) >= cutoff),
   );
 }
 

@@ -83,6 +83,9 @@ export interface Database {
           status: StoryStatus;
           reject_reason: string | null;
           archived_reason: string | null;
+          is_follow_up: boolean;
+          follow_up_reason: string | null;
+          follow_up_to: string | null;
           first_seen_at: string;
           last_updated_at: string;
           needs_reprocess: boolean;
@@ -106,6 +109,9 @@ export interface Database {
           status?: StoryStatus;
           reject_reason?: string | null;
           archived_reason?: string | null;
+          is_follow_up?: boolean;
+          follow_up_reason?: string | null;
+          follow_up_to?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
@@ -129,6 +135,9 @@ export interface Database {
           status?: StoryStatus;
           reject_reason?: string | null;
           archived_reason?: string | null;
+          is_follow_up?: boolean;
+          follow_up_reason?: string | null;
+          follow_up_to?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
