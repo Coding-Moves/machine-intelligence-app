@@ -1,3 +1,4 @@
+import { formatIssueDate } from "@/lib/magazine/issue-cycle";
 import { pagination, type PageParams } from "@/lib/pagination";
 import { Pagination } from "@/components/pagination";
 import { PageHeading } from "@/components/page-heading";
@@ -37,12 +38,15 @@ export default async function IssuesPage({
     count,
   } = await admin
     .from("editions")
-    .select("id, slug, title, status, created_at, published_at", {
+    .select("id, slug, title, status, created_at, published_at, issue_number", {
       count: "exact",
     })
     .order("created_at", { ascending: false })
     .order("id")
     .range(paging.from, paging.to);
+  const { data: lastPublished } = await admin.from("editions")
+    .select("issue_number, published_at").eq("status", "published")
+    .order("published_at", { ascending: false }).limit(1).maybeSingle();
   const editionIds = (editions ?? []).map((edition) => edition.id);
   const deliveryResult =
     editor.role === "admin" && editionIds.length
@@ -79,6 +83,9 @@ export default async function IssuesPage({
         title={siteCopy.desk.issuesTitle}
         description={siteCopy.desk.issuesIntro}
       />
+      <p className="text-muted mt-4 text-sm">Last published · {lastPublished
+        ? `Issue #${lastPublished.issue_number ?? "—"} · ${formatIssueDate(lastPublished.published_at)}`
+        : "No published issue yet"}</p>
       {params.published === "1" ? (
         <p className="mt-5 border-l-2 border-[#28735a] bg-[#eef5ef] px-3 py-2 text-sm leading-6 text-[#245b45]">
           The issue was published. Its PDF is not sent automatically; an admin
@@ -131,7 +138,7 @@ export default async function IssuesPage({
                 >
                   <div>
                     <h2 className="font-serif text-2xl tracking-tight">
-                      {edition.title}
+                      {edition.title ?? `Issue #${edition.issue_number ?? "—"} · Untitled`}
                     </h2>
                     <p className="text-muted mt-1 text-xs">
                       {edition.slug} ·{" "}
