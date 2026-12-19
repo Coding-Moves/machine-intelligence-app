@@ -115,6 +115,7 @@ export async function POST(request: Request) {
       pdf_path: input.success ? expectedPdfPath : null,
       pdf_tex_hash: input.success ? input.texHash : null,
       pdf_page_count: input.success ? input.pdfPageCount! : null,
+      final_pdf_source: "generated",
     })
     .eq("id", input.editionId)
     .eq("status", "draft")

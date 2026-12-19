@@ -1,3 +1,4 @@
+import { isApprovedPdfPath } from "@/lib/magazine/final-pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
   const admin = createSupabaseAdminClient();
   const { data: edition, error } = await admin
     .from("editions")
-    .select("id, status, pdf_path, tex_hash, pdf_tex_hash")
+    .select("id, status, pdf_path, tex_hash, pdf_tex_hash, final_pdf_source")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -27,9 +28,11 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
 
   if (
-    !edition.tex_hash ||
-    edition.pdf_tex_hash !== edition.tex_hash ||
-    edition.pdf_path !== `${edition.id}/${edition.tex_hash}.pdf`
+    edition.final_pdf_source === "uploaded"
+      ? !isApprovedPdfPath(edition.id, edition.pdf_path)
+      : !edition.tex_hash ||
+        edition.pdf_tex_hash !== edition.tex_hash ||
+        edition.pdf_path !== `${edition.id}/${edition.tex_hash}.pdf`
   ) {
     return new Response("Published issue PDF not found.", {
       status: 404,

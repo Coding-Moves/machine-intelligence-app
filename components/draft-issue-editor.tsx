@@ -457,7 +457,7 @@ export function DraftIssueEditor({
           </ul>
         )}
         <div className="mt-6">
-          <PublishIssueDialog editionId={editionId} issueNumber={issueNumber} ready={publishReadiness.canPublish} />
+          <PublishIssueDialog editionId={editionId} issueNumber={issueNumber} ready={publishReadiness.canPublish} uploadReady={publishReadiness.canPublishWithUpload} />
           {!publishReadiness.canPublish ? (
             <span className="text-muted ml-3 text-xs">Locked until every check passes</span>
           ) : null}

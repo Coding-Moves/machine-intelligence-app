@@ -397,6 +397,7 @@ export interface Database {
         Row: {
           id: string;
           issue_number: number | null;
+          final_pdf_source: "generated" | "uploaded";
           slug: string;
           title: string | null;
           status: EditionStatus;
@@ -419,6 +420,7 @@ export interface Database {
         Insert: {
           id?: string;
           issue_number?: number | null;
+          final_pdf_source?: "generated" | "uploaded";
           slug: string;
           title: string | null;
           status?: EditionStatus;
@@ -441,6 +443,7 @@ export interface Database {
         Update: {
           id?: string;
           issue_number?: number | null;
+          final_pdf_source?: "generated" | "uploaded";
           slug?: string;
           title?: string | null;
           status?: EditionStatus;

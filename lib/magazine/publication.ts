@@ -17,6 +17,8 @@ export type { PublishReadiness } from "@/lib/magazine/publication-readiness";
 
 type EditionForReadiness = {
   id: string;
+  title: string | null;
+  final_pdf_source: "generated" | "uploaded";
   created_at: string;
   publish_not_before: string | null;
   window_start: string | null;
@@ -210,6 +212,8 @@ export async function getDraftPublishReadiness(
 
   return evaluatePublishReadiness({
     editionId: edition.id,
+    editionTitle: edition.title,
+    finalPdfSource: edition.final_pdf_source,
     createdAt: edition.created_at,
     windowStart: edition.window_start,
     publishNotBefore: edition.publish_not_before,

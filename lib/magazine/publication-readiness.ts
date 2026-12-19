@@ -1,3 +1,4 @@
+import { isApprovedPdfPath } from "./final-pdf.ts";
 import { MAX_ISSUE_STORIES } from "./layout.ts";
 
 export const ISSUE_CYCLE_DAYS = 14;
@@ -16,6 +17,7 @@ export type StoryReview = {
 
 export type PublishReadiness = {
   canPublish: boolean;
+  canPublishWithUpload: boolean;
   daysRemaining: number;
   storyCount: number;
   pdfPageCount: number | null;
@@ -25,6 +27,8 @@ export type PublishReadiness = {
 
 export function evaluatePublishReadiness(input: {
   editionId: string;
+  editionTitle?: string | null;
+  finalPdfSource?: "generated" | "uploaded" | null;
   createdAt: string;
   windowStart?: string | null;
   publishNotBefore?: string | null;
@@ -55,6 +59,9 @@ export function evaluatePublishReadiness(input: {
   const selectedIds = new Set(input.storyIds);
   const eligibleIds = new Set(input.eligibleStoryIds);
 
+  if ("editionTitle" in input && !input.editionTitle?.trim()) {
+    blockers.push("Set the issue title in the template.");
+  }
   if (daysRemaining > 0) {
     blockers.push(
       `Wait ${daysRemaining} more day${daysRemaining === 1 ? "" : "s"}. Each issue covers a fortnight.`,
@@ -121,7 +128,11 @@ export function evaluatePublishReadiness(input: {
   if (!input.editorNote?.trim() || !input.editorNoteApproved) {
     blockers.push("Read and approve the editor’s note.");
   }
-  const hasCurrentPdf = Boolean(
+  const canPublishWithUpload = blockers.length === 0;
+  const uploaded = input.finalPdfSource === "uploaded";
+  const hasCurrentPdf = uploaded
+    ? Boolean(input.pdfPath && isApprovedPdfPath(input.editionId, input.pdfPath))
+    : Boolean(
     input.pdfPath &&
     input.texHash &&
     input.pdfTexHash === input.texHash &&
@@ -151,6 +162,7 @@ export function evaluatePublishReadiness(input: {
 
   return {
     canPublish: blockers.length === 0,
+    canPublishWithUpload,
     daysRemaining,
     storyCount: selectedIds.size,
     pdfPageCount,
