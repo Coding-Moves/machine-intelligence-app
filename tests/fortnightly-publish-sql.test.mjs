@@ -32,6 +32,26 @@ async function prepare() {
       finished_at timestamptz, ok boolean, details jsonb
     );
   `);
+  // Install the original page-count triggers before applying the fix.
+  const pageLimitSql = await readFile(
+    new URL(
+      "../supabase/migrations/202611300001_published_issue_page_limit.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const name of [
+    "clear_stale_draft_pdf_page_count",
+    "enforce_published_issue_page_limit",
+  ]) {
+    const start = pageLimitSql.indexOf(
+      "create or replace function public." + name,
+    );
+    const end = pageLimitSql.indexOf("revoke all on function", start);
+    await db.exec(pageLimitSql.slice(start, end));
+    await db.exec(`create trigger editions_${name} before update on public.editions
+      for each row execute function public.${name}()`);
+  }
   await db.exec(`
     insert into public.editions (slug, title, status, published_at)
       values ('issue-one', 'First issue', 'published', now() - interval '40 days');
@@ -48,6 +68,7 @@ async function prepare() {
   for (const name of [
     "202612190002_fortnightly_publish_cycle.sql",
     "202612190004_final_approved_pdf.sql",
+    "202612190005_fix_uploaded_pdf_page_count.sql",
   ]) {
     const sql = await readFile(
       new URL("../supabase/migrations/" + name, import.meta.url),
@@ -98,6 +119,13 @@ for (const sourceType of ["generated", "uploaded"]) {
       const next = editions[2];
       assert.equal(published.status, "published");
       assert.equal(published.final_pdf_source, sourceType);
+      assert.equal(published.pdf_page_count, 12);
+      assert.equal(
+        published.pdf_path,
+        sourceType === "uploaded"
+          ? `${draft}/approved-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.pdf`
+          : `${draft}/${hash}.pdf`,
+      );
       assert.equal(next.title, null);
       assert.equal(next.status, "draft");
       assert.equal(
@@ -124,3 +152,28 @@ for (const sourceType of ["generated", "uploaded"]) {
     }
   });
 }
+
+test("changing the draft TeX clears a previous approved upload", async () => {
+  const db = await prepare();
+  try {
+    await db.exec(`
+      update public.editions set final_pdf_source = 'uploaded',
+        pdf_path = '${draft}/approved-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.pdf',
+        pdf_tex_hash = null, pdf_page_count = 12 where id = '${draft}';
+      update public.editions set tex_hash = '${"b".repeat(64)}' where id = '${draft}';
+    `);
+    const row = (
+      await db.query(
+        "select final_pdf_source, pdf_path, pdf_page_count from public.editions where id = $1",
+        [draft],
+      )
+    ).rows[0];
+    assert.deepEqual(row, {
+      final_pdf_source: "generated",
+      pdf_path: null,
+      pdf_page_count: null,
+    });
+  } finally {
+    await db.close();
+  }
+});
