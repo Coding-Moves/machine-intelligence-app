@@ -7,7 +7,8 @@ export type Json =
   | Json[];
 
 export type EditorRole = "admin" | "editor";
-export type EditionStatus = "draft" | "published";
+export type EditionStatus = "draft" | "published"
+  | "archived";
 export type SourceRegion = "pakistan" | "global";
 export type SourceKind = "news" | "official_blog" | "research" | "government";
 export type StorySection = "pakistan" | "global" | "research" | "industry";
@@ -81,6 +82,7 @@ export interface Database {
           final_score: number | null;
           status: StoryStatus;
           reject_reason: string | null;
+          archived_reason: string | null;
           first_seen_at: string;
           last_updated_at: string;
           needs_reprocess: boolean;
@@ -103,6 +105,7 @@ export interface Database {
           final_score?: number | null;
           status?: StoryStatus;
           reject_reason?: string | null;
+          archived_reason?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
@@ -125,6 +128,7 @@ export interface Database {
           final_score?: number | null;
           status?: StoryStatus;
           reject_reason?: string | null;
+          archived_reason?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
@@ -383,8 +387,9 @@ export interface Database {
       editions: {
         Row: {
           id: string;
+          issue_number: number | null;
           slug: string;
-          title: string;
+          title: string | null;
           status: EditionStatus;
           window_start: string | null;
           publish_not_before: string | null;
@@ -404,8 +409,9 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          issue_number?: number | null;
           slug: string;
-          title: string;
+          title: string | null;
           status?: EditionStatus;
           window_start?: string | null;
           publish_not_before?: string | null;
@@ -425,8 +431,9 @@ export interface Database {
         };
         Update: {
           id?: string;
+          issue_number?: number | null;
           slug?: string;
-          title?: string;
+          title?: string | null;
           status?: EditionStatus;
           window_start?: string | null;
           publish_not_before?: string | null;
