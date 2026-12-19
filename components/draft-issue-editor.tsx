@@ -418,7 +418,7 @@ export function DraftIssueEditor({
             Publish checklist
           </h2>
           <p className="text-muted mt-2 max-w-2xl text-sm leading-6">
-            Publishing stays locked for the first seven days and the final PDF
+            Publishing stays locked for the first fourteen days and the final PDF
             must be no longer than {publishReadiness.pageLimit} pages. Gemini
             must finish the automatic checks and layout, every eligible story
             must be included, the trusted feeds must pass, the editor’s note

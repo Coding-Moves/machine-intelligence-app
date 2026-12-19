@@ -211,6 +211,7 @@ export async function getDraftPublishReadiness(
   return evaluatePublishReadiness({
     editionId: edition.id,
     createdAt: edition.created_at,
+    windowStart: edition.window_start,
     publishNotBefore: edition.publish_not_before,
     pdfPath: edition.pdf_path,
     texHash: edition.tex_hash,

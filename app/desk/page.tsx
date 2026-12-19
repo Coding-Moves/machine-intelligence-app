@@ -14,6 +14,7 @@ import { readMagazineTemplate } from "@/lib/magazine/template";
 import { requireEditor } from "@/lib/auth/require-editor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { ISSUE_CYCLE_DAYS } from "@/lib/magazine/publication-readiness";
 import { getDraftPublishReadiness } from "@/lib/magazine/publication";
 import { PublicationEmailSettingsForm } from "@/components/publication-email-settings-form";
 import {
@@ -148,7 +149,7 @@ export default async function DraftPage() {
             publishNotBefore={
               edition.publish_not_before ??
               new Date(
-                Date.parse(edition.created_at) + 7 * 24 * 60 * 60 * 1000,
+                Date.parse(edition.window_start ?? edition.created_at) + ISSUE_CYCLE_DAYS * 24 * 60 * 60 * 1000,
               ).toISOString()
             }
             publishReadiness={publishReadiness}

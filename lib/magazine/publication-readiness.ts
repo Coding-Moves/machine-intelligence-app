@@ -1,6 +1,7 @@
 import { MAX_ISSUE_STORIES } from "./layout.ts";
 
-export const MINIMUM_ISSUE_AGE_DAYS = 7;
+export const ISSUE_CYCLE_DAYS = 14;
+export const MINIMUM_ISSUE_AGE_DAYS = ISSUE_CYCLE_DAYS;
 export const MAX_ISSUE_COVERAGE_DAYS = 30;
 export const MAX_PUBLISHED_ISSUE_PAGES = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,6 +26,7 @@ export type PublishReadiness = {
 export function evaluatePublishReadiness(input: {
   editionId: string;
   createdAt: string;
+  windowStart?: string | null;
   publishNotBefore?: string | null;
   pdfPath: string | null;
   texHash: string | null;
@@ -41,9 +43,11 @@ export function evaluatePublishReadiness(input: {
   now?: number;
 }): PublishReadiness {
   const now = input.now ?? Date.now();
-  const publicationTime = input.publishNotBefore
-    ? Date.parse(input.publishNotBefore)
-    : Date.parse(input.createdAt) + MINIMUM_ISSUE_AGE_DAYS * DAY_MS;
+  const cycleStart = Date.parse(input.windowStart ?? input.createdAt);
+  const publicationTime = Math.max(
+    cycleStart + MINIMUM_ISSUE_AGE_DAYS * DAY_MS,
+    input.publishNotBefore ? Date.parse(input.publishNotBefore) : 0,
+  );
   const daysRemaining = Number.isFinite(publicationTime)
     ? Math.max(0, Math.ceil((publicationTime - now) / DAY_MS))
     : MINIMUM_ISSUE_AGE_DAYS;
@@ -53,7 +57,7 @@ export function evaluatePublishReadiness(input: {
 
   if (daysRemaining > 0) {
     blockers.push(
-      `Wait ${daysRemaining} more day${daysRemaining === 1 ? "" : "s"}; each issue must be open for at least 7 days.`,
+      `Wait ${daysRemaining} more day${daysRemaining === 1 ? "" : "s"}. Each issue covers a fortnight.`,
     );
   }
   if (input.pendingAiReviews > 0) {
