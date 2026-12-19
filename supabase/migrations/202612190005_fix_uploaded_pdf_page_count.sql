@@ -31,3 +31,8 @@ begin
   return new;
 end;
 $$;
+
+-- Require an editor to choose a real title for the current draft.
+update public.editions
+set title = null
+where status = 'draft' and title = 'Living Draft';

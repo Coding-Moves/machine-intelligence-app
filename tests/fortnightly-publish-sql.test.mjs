@@ -59,7 +59,7 @@ async function prepare() {
       id, slug, title, status, window_start, layout, editor_note, editor_note_approved,
       tex_hash, pdf_path, pdf_tex_hash, pdf_page_count
     ) values (
-      '${draft}', 'current-draft', 'Second issue', 'draft', now() - interval '20 days',
+      '${draft}', 'current-draft', 'Living Draft', 'draft', now() - interval '20 days',
       '{"template":{"editorNoteTitle":"Note","editorNoteSubtitle":"Subtitle"},"plan":{"provider":"gemini","warning":null,"items":[{"storyId":"${story}"}]}}',
       'A reviewed editor note that is long enough for publication.', true,
       '${hash}', '${draft}/${hash}.pdf', '${hash}', 12
@@ -76,6 +76,15 @@ async function prepare() {
     );
     await db.exec(sql.split("revoke all on function")[0]);
   }
+  const draftTitle = (
+    await db.query("select title from public.editions where id = $1", [draft])
+  ).rows[0].title;
+  assert.equal(draftTitle, null);
+  // The editor sets the title before publishing.
+  await db.query(
+    "update public.editions set title = 'Second issue' where id = $1",
+    [draft],
+  );
   await db.exec(`
     insert into public.sources values ('${source}', true, true);
     insert into public.stories values
