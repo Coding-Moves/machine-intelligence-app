@@ -35,7 +35,7 @@ export default async function IssuesPage({
       <p className="text-muted mt-4 text-sm">
         Last published ·{" "}
         {latest && !latest.isMock
-          ? `Issue #${latest.issueNumber ?? "—"} · ${formatIssueDate(latest.date)}`
+          ? formatIssueDate(latest.date)
           : "No published issue yet"}
       </p>
       <div className="mt-12">

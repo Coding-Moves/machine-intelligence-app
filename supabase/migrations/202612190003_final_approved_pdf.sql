@@ -236,4 +236,3 @@ begin
   return v_next_draft_id;
 end;
 $$;
-

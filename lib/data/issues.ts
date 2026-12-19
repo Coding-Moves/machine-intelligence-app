@@ -5,7 +5,6 @@ type EditionRow = {
   id: string;
   slug: string;
   title: string | null;
-  issue_number: number | null;
   in_this_issue: string[] | null;
   pdf_path: string | null;
   cover_path: string | null;
@@ -23,7 +22,6 @@ function toIssue(row: EditionRow, projectUrl: string): Issue {
     id: row.id,
     slug: row.slug,
     title: row.title ?? "Untitled issue",
-    issueNumber: row.issue_number,
     date: row.published_at ?? "",
     inThisIssue: row.in_this_issue ?? [],
     stories: [],
@@ -50,7 +48,7 @@ export async function getIssues(): Promise<Issue[]> {
     const query = new URL("/rest/v1/editions", projectUrl);
     query.searchParams.set(
       "select",
-      "id,slug,title,issue_number,in_this_issue,pdf_path,cover_path,published_at",
+      "id,slug,title,in_this_issue,pdf_path,cover_path,published_at",
     );
     query.searchParams.set("status", "eq.published");
     query.searchParams.set("order", "published_at.desc");
@@ -99,7 +97,7 @@ export async function getIssuesPage(
   const query = new URL("/rest/v1/editions", projectUrl);
   query.searchParams.set(
     "select",
-    "id,slug,title,issue_number,in_this_issue,pdf_path,cover_path,published_at",
+    "id,slug,title,in_this_issue,pdf_path,cover_path,published_at",
   );
   query.searchParams.set("status", "eq.published");
   query.searchParams.set("order", "published_at.desc,id.asc");

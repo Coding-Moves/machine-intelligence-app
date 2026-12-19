@@ -62,7 +62,6 @@ export interface Issue {
   slug: string;
   title: string;
   date: string;
-  issueNumber?: number | null;
   inThisIssue: string[];
   stories: Story[];
   pdfUrl: string | null;
