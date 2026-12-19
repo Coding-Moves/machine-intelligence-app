@@ -46,8 +46,8 @@ async function prepare() {
     );
   `);
   for (const name of [
-    "202612190001_fortnightly_publish_cycle.sql",
-    "202612190003_final_approved_pdf.sql",
+    "202612190002_fortnightly_publish_cycle.sql",
+    "202612190004_final_approved_pdf.sql",
   ]) {
     const sql = await readFile(
       new URL("../supabase/migrations/" + name, import.meta.url),

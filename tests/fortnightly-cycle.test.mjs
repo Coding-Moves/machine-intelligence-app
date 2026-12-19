@@ -19,7 +19,7 @@ import { issueCycleDates } from "../lib/magazine/issue-cycle.ts";
 test("the next issue opens at publication and numbers advance after archiving leftovers", async () => {
   const sql = await readFile(
     new URL(
-      "../supabase/migrations/202612190001_fortnightly_publish_cycle.sql",
+      "../supabase/migrations/202612190002_fortnightly_publish_cycle.sql",
       import.meta.url,
     ),
     "utf8",
