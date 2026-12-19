@@ -6,7 +6,7 @@ const editionId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const storyId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const texHash = "a".repeat(64);
 const createdAt = "2026-01-01T00:00:00.000Z";
-const publishTime = Date.parse(createdAt) + 7 * 24 * 60 * 60 * 1000;
+const publishTime = Date.parse(createdAt) + 14 * 24 * 60 * 60 * 1000;
 
 function readyInput(overrides = {}) {
   return {
@@ -45,13 +45,13 @@ test("a ready story needs no individual editor approval", () => {
   assert.deepEqual(readiness.blockers, []);
 });
 
-test("the seven-day wait is a hard minimum", () => {
+test("the fortnightly wait is a hard minimum", () => {
   const readiness = evaluatePublishReadiness(
     readyInput({ now: publishTime - 1 }),
   );
   assert.equal(readiness.canPublish, false);
   assert.equal(readiness.daysRemaining, 1);
-  assert.match(readiness.blockers[0], /at least 7 days/);
+  assert.match(readiness.blockers[0], /covers a fortnight/);
 });
 
 test("a reset publication window cannot be bypassed by an old draft creation date", () => {
@@ -63,8 +63,8 @@ test("a reset publication window cannot be bypassed by an old draft creation dat
   );
 
   assert.equal(readiness.canPublish, false);
-  assert.equal(readiness.daysRemaining, 24);
-  assert.match(readiness.blockers[0], /at least 7 days/);
+  assert.equal(readiness.daysRemaining, 17);
+  assert.match(readiness.blockers[0], /covers a fortnight/);
 });
 
 test("a PDF compiled from an older magazine source cannot satisfy readiness", () => {

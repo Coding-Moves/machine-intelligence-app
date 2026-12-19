@@ -287,7 +287,7 @@ async function saveRenderedTex(input: {
   editorNoteApproved: boolean;
 }) {
   const { tex, removedCharacters } = await renderMagazineTex({
-    title: input.edition.title,
+    title: input.edition.title ?? "Untitled issue",
     template: input.template,
     plan: input.plan,
     stories: input.stories,

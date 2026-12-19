@@ -2,7 +2,7 @@ import type { MagazineSectionId } from "@/config/magazine";
 
 export type Section = MagazineSectionId;
 export type StoryStatus =
-  "candidate" | "ready" | "approved" | "rejected" | "published";
+  "candidate" | "ready" | "approved" | "rejected" | "published" | "archived";
 export type SourceKind = "news" | "official_blog" | "research" | "government";
 export type SourceRegion = "pakistan" | "global";
 

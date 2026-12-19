@@ -1,3 +1,4 @@
+import { IssueCycleCard } from "@/components/issue-cycle-card";
 import { DraftRebuildStatus } from "@/components/draft-rebuild-status";
 import { getDraftRebuildStatus } from "@/lib/magazine/rebuild-queue";
 import { z } from "zod";
@@ -14,6 +15,7 @@ import { readMagazineTemplate } from "@/lib/magazine/template";
 import { requireEditor } from "@/lib/auth/require-editor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { ISSUE_CYCLE_DAYS } from "@/lib/magazine/publication-readiness";
 import { getDraftPublishReadiness } from "@/lib/magazine/publication";
 import { PublicationEmailSettingsForm } from "@/components/publication-email-settings-form";
 import {
@@ -47,6 +49,24 @@ export default async function DraftPage() {
 
   const rebuildState = await getDraftRebuildStatus();
   const admin = createSupabaseAdminClient();
+  const windowStart = edition.window_start ?? edition.created_at;
+  const [lastResult, countResult] = await Promise.all([
+    admin
+      .from("editions")
+      .select("issue_number, published_at")
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    admin
+      .from("stories")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["candidate", "ready", "approved"])
+      .gte("first_seen_at", windowStart),
+  ]);
+  if (lastResult.error || countResult.error)
+    throw new Error("Could not load the issue cycle.");
+
   const emailSettings =
     access.editor.role === "admin" ? await getPublicationEmailSettings() : null;
   const [texResult, pdfResult] = await Promise.all([
@@ -123,6 +143,19 @@ export default async function DraftPage() {
 
       <Section contained={false} className="py-10 sm:py-14">
         <Container>
+          <IssueCycleCard
+            last={
+              lastResult.data
+                ? {
+                    number: lastResult.data.issue_number,
+                    publishedAt: lastResult.data.published_at,
+                  }
+                : null
+            }
+            currentNumber={edition.issue_number ?? 1}
+            windowStart={windowStart}
+            storyCount={countResult.count ?? 0}
+          />
           <DraftRebuildStatus key={rebuildState} initialState={rebuildState} />
           {emailSettings ? (
             <div className="mb-8">
@@ -145,10 +178,12 @@ export default async function DraftPage() {
             editorNote={edition.editor_note ?? ""}
             editorNoteReviewed={edition.editor_note_approved}
             editionId={edition.id}
+            issueNumber={edition.issue_number ?? 1}
             publishNotBefore={
               edition.publish_not_before ??
               new Date(
-                Date.parse(edition.created_at) + 7 * 24 * 60 * 60 * 1000,
+                Date.parse(edition.window_start ?? edition.created_at) +
+                  ISSUE_CYCLE_DAYS * 24 * 60 * 60 * 1000,
               ).toISOString()
             }
             publishReadiness={publishReadiness}

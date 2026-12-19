@@ -4,7 +4,7 @@ import { mockIssue } from "@/lib/data/mock-issues";
 type EditionRow = {
   id: string;
   slug: string;
-  title: string;
+  title: string | null;
   in_this_issue: string[] | null;
   pdf_path: string | null;
   cover_path: string | null;
@@ -21,7 +21,7 @@ function toIssue(row: EditionRow, projectUrl: string): Issue {
   return {
     id: row.id,
     slug: row.slug,
-    title: row.title,
+    title: row.title ?? "Untitled issue",
     date: row.published_at ?? "",
     inThisIssue: row.in_this_issue ?? [],
     stories: [],

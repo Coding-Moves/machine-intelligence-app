@@ -317,7 +317,7 @@ export async function sendPublishedIssueEmail(input: {
     const rendered = renderPublicationEmail({
       subject: delivery.subject,
       body: delivery.body,
-      issueTitle: edition.title,
+      issueTitle: edition.title ?? "Untitled issue",
       issueUrl,
       issueDate: formatIssueDate(edition.published_at),
       unsubscribeUrl,

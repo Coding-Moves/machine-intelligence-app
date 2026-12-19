@@ -1,10 +1,10 @@
 import {
-  publishDraftAction,
   rebuildDraftAction,
   compileDraftAction,
   saveDraftEditorNoteAction,
   saveDraftTemplateAction,
 } from "@/app/desk/actions";
+import { PublishIssueDialog } from "@/components/publish-issue-dialog";
 import { Button } from "@/components/ui/button";
 import type { MagazineTemplate } from "@/lib/magazine/template";
 import type { PublishReadiness } from "@/lib/magazine/publication-readiness";
@@ -15,6 +15,7 @@ export function DraftIssueEditor({
   editorNote,
   editorNoteReviewed,
   editionId,
+  issueNumber,
   publishNotBefore,
   publishReadiness,
   pdfExists,
@@ -25,7 +26,8 @@ export function DraftIssueEditor({
   warning,
   sections,
 }: {
-  title: string;
+  title: string | null;
+  issueNumber: number;
   template: MagazineTemplate;
   editorNote: string;
   editorNoteReviewed: boolean;
@@ -234,7 +236,7 @@ export function DraftIssueEditor({
               required
               minLength={4}
               maxLength={100}
-              defaultValue={title}
+              defaultValue={title ?? ""}
               className="border-line bg-paper mt-2 min-h-11 w-full rounded border px-3 font-normal"
             />
           </label>
@@ -418,11 +420,11 @@ export function DraftIssueEditor({
             Publish checklist
           </h2>
           <p className="text-muted mt-2 max-w-2xl text-sm leading-6">
-            Publishing stays locked for the first seven days and the final PDF
-            must be no longer than {publishReadiness.pageLimit} pages. Gemini
-            must finish the automatic checks and layout, every eligible story
-            must be included, the trusted feeds must pass, the editor’s note
-            must be reviewed, and the latest PDF must be ready.
+            Publishing stays locked for the first fourteen days and the final
+            PDF must be no longer than {publishReadiness.pageLimit} pages.
+            Gemini must finish the automatic checks and layout, every eligible
+            story must be included, the trusted feeds must pass, the editor’s
+            note must be reviewed, and the latest PDF must be ready.
           </p>
           <p className="text-muted mt-2 text-xs">
             Earliest publication{" "}
@@ -454,21 +456,19 @@ export function DraftIssueEditor({
             ))}
           </ul>
         )}
-        <form action={publishDraftAction} className="mt-6">
-          <input type="hidden" name="editionId" value={editionId} />
-          <Button
-            type="submit"
-            disabled={!publishReadiness.canPublish}
-            busyLabel="Publishing issue…"
-          >
-            Publish issue
-          </Button>
+        <div className="mt-6">
+          <PublishIssueDialog
+            editionId={editionId}
+            issueNumber={issueNumber}
+            ready={publishReadiness.canPublish}
+            uploadReady={publishReadiness.canPublishWithUpload}
+          />
           {!publishReadiness.canPublish ? (
             <span className="text-muted ml-3 text-xs">
               Locked until every check passes
             </span>
           ) : null}
-        </form>
+        </div>
       </section>
     </div>
   );

@@ -12,7 +12,7 @@ export type SourceRegion = "pakistan" | "global";
 export type SourceKind = "news" | "official_blog" | "research" | "government";
 export type StorySection = "pakistan" | "global" | "research" | "industry";
 export type StoryStatus =
-  "candidate" | "ready" | "approved" | "rejected" | "published";
+  "candidate" | "ready" | "approved" | "rejected" | "published" | "archived";
 export type ImageLicense =
   | "press_kit"
   | "wikimedia_cc"
@@ -81,6 +81,10 @@ export interface Database {
           final_score: number | null;
           status: StoryStatus;
           reject_reason: string | null;
+          archived_reason: string | null;
+          is_follow_up: boolean;
+          follow_up_reason: string | null;
+          follow_up_to: string | null;
           first_seen_at: string;
           last_updated_at: string;
           needs_reprocess: boolean;
@@ -103,6 +107,10 @@ export interface Database {
           final_score?: number | null;
           status?: StoryStatus;
           reject_reason?: string | null;
+          archived_reason?: string | null;
+          is_follow_up?: boolean;
+          follow_up_reason?: string | null;
+          follow_up_to?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
@@ -125,6 +133,10 @@ export interface Database {
           final_score?: number | null;
           status?: StoryStatus;
           reject_reason?: string | null;
+          archived_reason?: string | null;
+          is_follow_up?: boolean;
+          follow_up_reason?: string | null;
+          follow_up_to?: string | null;
           first_seen_at?: string;
           last_updated_at?: string;
           needs_reprocess?: boolean;
@@ -383,8 +395,10 @@ export interface Database {
       editions: {
         Row: {
           id: string;
+          issue_number: number | null;
+          final_pdf_source: "generated" | "uploaded";
           slug: string;
-          title: string;
+          title: string | null;
           status: EditionStatus;
           window_start: string | null;
           publish_not_before: string | null;
@@ -404,8 +418,10 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          issue_number?: number | null;
+          final_pdf_source?: "generated" | "uploaded";
           slug: string;
-          title: string;
+          title: string | null;
           status?: EditionStatus;
           window_start?: string | null;
           publish_not_before?: string | null;
@@ -425,8 +441,10 @@ export interface Database {
         };
         Update: {
           id?: string;
+          issue_number?: number | null;
+          final_pdf_source?: "generated" | "uploaded";
           slug?: string;
-          title?: string;
+          title?: string | null;
           status?: EditionStatus;
           window_start?: string | null;
           publish_not_before?: string | null;

@@ -15,11 +15,19 @@ import {
   type FeedArticle,
   type IngestSource,
 } from "@/lib/ingest/rss";
-import { findMatchingStory, fingerprintTitle } from "@/lib/ingest/cluster";
+import {
+  findMatchingStory,
+  findMatchingPublishedStory,
+  publishedCoverageDecision,
+  fingerprintTitle,
+} from "@/lib/ingest/cluster";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchAllPages } from "@/lib/supabase/batched-query";
 import type { Json } from "@/lib/supabase/types";
-import { enrichPendingStories } from "@/lib/ingest/enrich";
+import {
+  classifyPublishedFollowUp,
+  enrichPendingStories,
+} from "@/lib/ingest/enrich";
 import { generateMissingStoryIllustrations } from "@/lib/ingest/illustrations";
 import { rebuildMagazineDraft } from "@/lib/magazine/build";
 import { MAX_ISSUE_COVERAGE_DAYS } from "@/lib/magazine/publication-readiness";
@@ -136,11 +144,35 @@ export async function runIngest(options?: {
       .from("stories")
       .select("id, headline, title_fingerprint, first_seen_at, status")
       .gte("first_seen_at", storyCutoff)
-      .neq("status", "published")
+      .in("status", ["candidate", "ready", "approved", "rejected"])
       .order("first_seen_at", { ascending: false })
       .limit(1000);
 
     if (storiesError) throw new Error("Could not load recent stories.");
+
+    const { data: lastIssues, error: issueHistoryError } = await supabase
+      .from("editions")
+      .select("id")
+      .eq("status", "published")
+      .order("issue_number", { ascending: false, nullsFirst: false })
+      .limit(2);
+    if (issueHistoryError)
+      throw new Error("Could not load recent published issues.");
+    const publishedIssueIds = (lastIssues ?? []).map((issue) => issue.id);
+    const { data: publishedStories, error: publishedError } =
+      publishedIssueIds.length
+        ? await fetchAllPages((from, to) =>
+            supabase
+              .from("stories")
+              .select("id, headline, title_fingerprint, first_seen_at, status")
+              .eq("status", "published")
+              .in("edition_id", publishedIssueIds)
+              .order("id")
+              .range(from, to),
+          )
+        : { data: [], error: null };
+    if (publishedError)
+      throw new Error("Could not load recently published stories.");
 
     const storyCandidates = [...(recentStories ?? [])];
     const sourceErrors: IngestError[] = [];
@@ -150,6 +182,7 @@ export async function runIngest(options?: {
     let newArticles = 0;
     let newStories = 0;
     let duplicateArticles = 0;
+    let alreadyCovered = 0;
     let skippedShortItems = 0;
     const storiesToEnrich = new Set<string>();
     let issueStoriesChanged = false;
@@ -243,6 +276,35 @@ export async function runIngest(options?: {
             article.title,
             storyCandidates,
           );
+          const publishedMatch = matchingStory
+            ? null
+            : findMatchingPublishedStory(article.title, publishedStories ?? []);
+          let followUp: {
+            isFollowUp: boolean;
+            reason: string;
+            headline: string;
+          } | null = null;
+          if (publishedMatch) {
+            try {
+              followUp = await classifyPublishedFollowUp({
+                publishedHeadline: publishedMatch.headline,
+                articleTitle: article.title,
+                articleText: content.text,
+              });
+            } catch {
+              warnings.push({
+                source: source.name,
+                message:
+                  "Could not assess a possible follow-up; linked to the published story.",
+              });
+            }
+          }
+          const coverage = publishedCoverageDecision(publishedMatch, followUp);
+          const matchingId =
+            matchingStory?.id ??
+            (coverage === "already-covered"
+              ? (publishedMatch?.id ?? null)
+              : null);
           const { data, error } = await supabase.rpc("store_ingested_article", {
             p_source_id: source.id,
             p_url: article.url,
@@ -252,7 +314,7 @@ export async function runIngest(options?: {
             p_content_text: content.text,
             p_content_origin: content.origin,
             p_og_image_url: ogImageUrl,
-            p_matching_story_id: matchingStory?.id ?? null,
+            p_matching_story_id: matchingId,
             p_title_fingerprint: fingerprintTitle(article.title),
           });
 
@@ -278,6 +340,34 @@ export async function runIngest(options?: {
           }
 
           newArticles += 1;
+          if (publishedMatch && coverage === "already-covered") {
+            alreadyCovered += 1;
+            console.info("Already covered", {
+              storyId: publishedMatch.id,
+              articleId: stored.article_id,
+            });
+            continue;
+          }
+          if (
+            publishedMatch &&
+            followUp &&
+            coverage === "follow-up" &&
+            stored.story_created
+          ) {
+            const { error: followUpError } = await supabase
+              .from("stories")
+              .update({
+                is_follow_up: true,
+                follow_up_reason: followUp.reason,
+                follow_up_to: publishedMatch.id,
+                headline: followUp.headline,
+              })
+              .eq("id", stored.story_id);
+            if (followUpError)
+              throw new IngestPersistenceError(
+                "Could not record the follow-up.",
+              );
+          }
           storiesToEnrich.add(stored.story_id);
           if (
             matchingStory?.status === "approved" ||
@@ -485,6 +575,7 @@ export async function runIngest(options?: {
       enrichedStories,
       generatedImages,
       duplicateArticles,
+      alreadyCovered,
       skippedShortItems,
       storiesQueuedForEnrichment: storiesToEnrich.size,
       aiWarning,

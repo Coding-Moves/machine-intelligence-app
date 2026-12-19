@@ -40,9 +40,8 @@ export function filterArticlesToIssueWindow(
     throw new Error("The current magazine issue has an invalid start date.");
   }
 
-  return articles.filter(
-    (article) =>
-      !article.publishedAt || Date.parse(article.publishedAt) >= cutoff,
+  return articles.filter((article) =>
+    Boolean(article.publishedAt && Date.parse(article.publishedAt) >= cutoff),
   );
 }
 

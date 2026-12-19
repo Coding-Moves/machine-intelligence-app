@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { isApprovedPdfPath, validateFinalPdf } from "@/lib/magazine/final-pdf";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import {
@@ -642,8 +644,31 @@ export async function compileDraftAction(formData: FormData) {
   revalidatePath("/desk");
 }
 
+export async function prepareFinalPdfUploadAction(editionId: string) {
+  await requireEditor();
+  if (!storyIdSchema.safeParse(editionId).success)
+    throw new Error("Invalid draft edition.");
+  const admin = createSupabaseAdminClient();
+  const { data: edition, error } = await admin
+    .from("editions")
+    .select("id")
+    .eq("id", editionId)
+    .eq("status", "draft")
+    .maybeSingle();
+  if (error || !edition) throw new Error("This draft is no longer available.");
+  const path = `${editionId}/approved-${randomUUID()}.pdf`;
+  const { data, error: uploadError } = await admin.storage
+    .from("drafts")
+    .createSignedUploadUrl(path);
+  if (uploadError || !data)
+    throw new Error("Could not prepare the PDF upload.");
+  return { path, signedUrl: data.signedUrl };
+}
+
 export async function publishDraftAction(formData: FormData) {
   await requireEditor();
+  if (formData.get("confirmation") !== "PUBLISH")
+    throw new Error("Type PUBLISH to confirm publication.");
   const id = storyIdSchema.safeParse(formData.get("editionId"));
   if (!id.success) throw new Error("Invalid draft edition.");
 
@@ -657,11 +682,50 @@ export async function publishDraftAction(formData: FormData) {
   if (editionError || !edition)
     throw new Error("This draft is no longer available.");
 
-  const readiness = await getDraftPublishReadiness(edition);
+  const uploadedPath = formData.get("uploadedPdfPath");
+  let finalEdition = edition;
+  if (uploadedPath !== null) {
+    if (
+      typeof uploadedPath !== "string" ||
+      !isApprovedPdfPath(edition.id, uploadedPath)
+    )
+      throw new Error("Invalid final PDF.");
+    const { data: file, error: fileError } = await admin.storage
+      .from("drafts")
+      .download(uploadedPath);
+    if (fileError || !file) throw new Error("Could not read the uploaded PDF.");
+    const pageCount = await validateFinalPdf(file);
+    finalEdition = {
+      ...edition,
+      final_pdf_source: "uploaded",
+      pdf_path: uploadedPath,
+      pdf_page_count: pageCount,
+      pdf_tex_hash: null,
+    };
+  }
+  const readiness = await getDraftPublishReadiness(finalEdition);
   if (!readiness.canPublish) {
     throw new Error(
       `This issue is not ready to publish: ${readiness.blockers.join(" ")}`,
     );
+  }
+
+  if (uploadedPath !== null) {
+    const { data: saved, error: saveError } = await admin
+      .from("editions")
+      .update({
+        final_pdf_source: "uploaded",
+        pdf_path: finalEdition.pdf_path,
+        pdf_page_count: finalEdition.pdf_page_count,
+        pdf_tex_hash: null,
+      })
+      .eq("id", edition.id)
+      .eq("status", "draft")
+      .eq("draft_revision", edition.draft_revision)
+      .select("id")
+      .maybeSingle();
+    if (saveError || !saved)
+      throw new Error("The draft changed. Review it before publishing.");
   }
 
   const { error } = await admin.rpc("publish_draft_edition", {

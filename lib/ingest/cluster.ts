@@ -156,3 +156,30 @@ export function findMatchingStory(
 
   return bestMatch;
 }
+
+/** Published stories are compared across the last two issues, regardless of age. */
+export function findMatchingPublishedStory(
+  title: string,
+  candidates: ClusterCandidate[],
+) {
+  const fingerprint = fingerprintTitle(title);
+  return (
+    candidates.find(
+      (candidate) =>
+        candidate.status === "published" &&
+        (candidate.title_fingerprint === fingerprint ||
+          sameNamedEvent(title, candidate.headline) ||
+          titleSimilarity(title, candidate.headline) > 0.84),
+    ) ?? null
+  );
+}
+
+export function publishedCoverageDecision(
+  match: ClusterCandidate | null,
+  assessment: { isFollowUp: boolean; reason: string } | null,
+) {
+  if (!match) return "new";
+  return assessment?.isFollowUp && assessment.reason.trim()
+    ? "follow-up"
+    : "already-covered";
+}

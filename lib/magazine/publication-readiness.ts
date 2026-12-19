@@ -1,6 +1,8 @@
+import { isApprovedPdfPath } from "./final-pdf.ts";
 import { MAX_ISSUE_STORIES } from "./layout.ts";
 
-export const MINIMUM_ISSUE_AGE_DAYS = 7;
+export const ISSUE_CYCLE_DAYS = 14;
+export const MINIMUM_ISSUE_AGE_DAYS = ISSUE_CYCLE_DAYS;
 export const MAX_ISSUE_COVERAGE_DAYS = 30;
 export const MAX_PUBLISHED_ISSUE_PAGES = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +17,7 @@ export type StoryReview = {
 
 export type PublishReadiness = {
   canPublish: boolean;
+  canPublishWithUpload: boolean;
   daysRemaining: number;
   storyCount: number;
   pdfPageCount: number | null;
@@ -24,7 +27,10 @@ export type PublishReadiness = {
 
 export function evaluatePublishReadiness(input: {
   editionId: string;
+  editionTitle?: string | null;
+  finalPdfSource?: "generated" | "uploaded" | null;
   createdAt: string;
+  windowStart?: string | null;
   publishNotBefore?: string | null;
   pdfPath: string | null;
   texHash: string | null;
@@ -41,9 +47,11 @@ export function evaluatePublishReadiness(input: {
   now?: number;
 }): PublishReadiness {
   const now = input.now ?? Date.now();
-  const publicationTime = input.publishNotBefore
-    ? Date.parse(input.publishNotBefore)
-    : Date.parse(input.createdAt) + MINIMUM_ISSUE_AGE_DAYS * DAY_MS;
+  const cycleStart = Date.parse(input.windowStart ?? input.createdAt);
+  const publicationTime = Math.max(
+    cycleStart + MINIMUM_ISSUE_AGE_DAYS * DAY_MS,
+    input.publishNotBefore ? Date.parse(input.publishNotBefore) : 0,
+  );
   const daysRemaining = Number.isFinite(publicationTime)
     ? Math.max(0, Math.ceil((publicationTime - now) / DAY_MS))
     : MINIMUM_ISSUE_AGE_DAYS;
@@ -51,9 +59,12 @@ export function evaluatePublishReadiness(input: {
   const selectedIds = new Set(input.storyIds);
   const eligibleIds = new Set(input.eligibleStoryIds);
 
+  if ("editionTitle" in input && !input.editionTitle?.trim()) {
+    blockers.push("Set the issue title in the template.");
+  }
   if (daysRemaining > 0) {
     blockers.push(
-      `Wait ${daysRemaining} more day${daysRemaining === 1 ? "" : "s"}; each issue must be open for at least 7 days.`,
+      `Wait ${daysRemaining} more day${daysRemaining === 1 ? "" : "s"}. Each issue covers a fortnight.`,
     );
   }
   if (input.pendingAiReviews > 0) {
@@ -117,12 +128,18 @@ export function evaluatePublishReadiness(input: {
   if (!input.editorNote?.trim() || !input.editorNoteApproved) {
     blockers.push("Read and approve the editor’s note.");
   }
-  const hasCurrentPdf = Boolean(
-    input.pdfPath &&
-    input.texHash &&
-    input.pdfTexHash === input.texHash &&
-    input.pdfPath === `${input.editionId}/${input.texHash}.pdf`,
-  );
+  const canPublishWithUpload = blockers.length === 0;
+  const uploaded = input.finalPdfSource === "uploaded";
+  const hasCurrentPdf = uploaded
+    ? Boolean(
+        input.pdfPath && isApprovedPdfPath(input.editionId, input.pdfPath),
+      )
+    : Boolean(
+        input.pdfPath &&
+        input.texHash &&
+        input.pdfTexHash === input.texHash &&
+        input.pdfPath === `${input.editionId}/${input.texHash}.pdf`,
+      );
   const pdfPageCount =
     hasCurrentPdf &&
     typeof input.pdfPageCount === "number" &&
@@ -147,6 +164,7 @@ export function evaluatePublishReadiness(input: {
 
   return {
     canPublish: blockers.length === 0,
+    canPublishWithUpload,
     daysRemaining,
     storyCount: selectedIds.size,
     pdfPageCount,

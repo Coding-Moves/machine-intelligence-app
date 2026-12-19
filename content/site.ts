@@ -241,6 +241,7 @@ export const siteCopy = {
       candidate: "AI check pending",
       rejected: "Rejected",
       published: "Published",
+      archived: "Archived",
     },
     editorName: "Student name",
     editorEmail: "University email",
@@ -278,6 +279,7 @@ export const siteCopy = {
     editionStatus: {
       draft: "Draft",
       published: "Published",
+      archived: "Archived",
     },
     imageRights:
       "Image upload controls are not connected yet. Use only artwork the magazine has permission to publish and credit.",
