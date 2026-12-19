@@ -644,6 +644,8 @@ export async function compileDraftAction(formData: FormData) {
 
 export async function publishDraftAction(formData: FormData) {
   await requireEditor();
+  if (formData.get("confirmation") !== "PUBLISH")
+    throw new Error("Type PUBLISH to confirm publication.");
   const id = storyIdSchema.safeParse(formData.get("editionId"));
   if (!id.success) throw new Error("Invalid draft edition.");
 

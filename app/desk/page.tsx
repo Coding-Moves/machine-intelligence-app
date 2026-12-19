@@ -146,6 +146,7 @@ export default async function DraftPage() {
             editorNote={edition.editor_note ?? ""}
             editorNoteReviewed={edition.editor_note_approved}
             editionId={edition.id}
+            issueNumber={edition.issue_number ?? 1}
             publishNotBefore={
               edition.publish_not_before ??
               new Date(
