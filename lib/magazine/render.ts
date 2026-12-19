@@ -52,17 +52,28 @@ const themes = {
   },
 } as const;
 
-const tex = (value: string) => escapeRawTex(normalizeEditorialText(value));
-const headlineTex = (value: string) => tex(value.replace(/\?\s*$/, ""));
-
-function paragraphs(value: string) {
-  return value
-    .trim()
-    .split(/\n\s*\n/)
-    .map((p) => tex(p.replace(/\s*\n\s*/g, " ")))
-    .filter(Boolean)
-    .join("\n\n\\par\n\n");
+function createTexTools() {
+  const removedCharacters = new Set<string>();
+  const tex = (value: string) => {
+    const result = escapeRawTex(normalizeEditorialText(value));
+    result.removedCharacters.forEach((character) =>
+      removedCharacters.add(character),
+    );
+    return result.tex;
+  };
+  const headlineTex = (value: string) => tex(value.replace(/\?\s*$/, ""));
+  function paragraphs(value: string) {
+    return value
+      .trim()
+      .split(/\n\s*\n/)
+      .map((p) => tex(p.replace(/\s*\n\s*/g, " ")))
+      .filter(Boolean)
+      .join("\n\n\\par\n\n");
+  }
+  return { tex, headlineTex, paragraphs, removedCharacters };
 }
+
+type TexTools = ReturnType<typeof createTexTools>;
 
 function safeHref(raw: string) {
   try {
@@ -82,7 +93,8 @@ function imagePath(story?: RenderStory) {
     : null;
 }
 
-function image(story: RenderStory, height: string) {
+function image(story: RenderStory, height: string, tools: TexTools) {
+  const { tex } = tools;
   const path = imagePath(story);
   if (!path) return "";
   return `\\MIframe{${path}}{${height}}\n{\\raggedleft\\scriptsize\\color{muted}${tex(story.imageCredit || "Illustration: AI-generated")}\\par}`;
@@ -104,7 +116,9 @@ function cover(
   template: MagazineTemplate,
   title: string,
   entries: ReturnType<typeof orderedStories>,
+  tools: TexTools,
 ) {
+  const { tex, headlineTex } = tools;
   const highlights = entries
     .filter((entry) => entry.presentation === "feature")
     .slice(0, 6);
@@ -145,7 +159,9 @@ function cover(
 function contents(
   entries: ReturnType<typeof orderedStories>,
   template: MagazineTemplate,
+  tools: TexTools,
 ) {
+  const { tex, headlineTex } = tools;
   return [
     "{\\color{accent}\\small\\bfseries CONTENTS}\\par",
     "\\phantomsection\\label{contents}",
@@ -171,7 +187,9 @@ function editorPage(
   approved: boolean,
   template: MagazineTemplate,
   entries: ReturnType<typeof orderedStories>,
+  tools: TexTools,
 ) {
+  const { tex, paragraphs } = tools;
   const noteText = [
     template.editorNoteTitle
       ? `{\\Large\\bfseries\\color{redaccent} ${tex(template.editorNoteTitle)}}\\par`
@@ -195,7 +213,7 @@ function editorPage(
     return [
       heading,
       "\\sbox{\\MItocbox}{\\begin{minipage}[t]{0.42\\linewidth}\\vspace{0pt}",
-      contents(entries, template),
+      contents(entries, template, tools),
       "\\end{minipage}}",
       "\\ifdim\\dimexpr\\ht\\MItocbox+\\dp\\MItocbox\\relax<0.72\\textheight",
       "\\noindent\\begin{minipage}[t]{0.54\\linewidth}\\vspace{0pt}",
@@ -204,7 +222,7 @@ function editorPage(
       "\\else",
       noteText,
       "\\clearpage\\MIband{CONTENTS}{Issue guide}\\begin{multicols}{2}",
-      contents(entries, template),
+      contents(entries, template, tools),
       "\\end{multicols}\\clearpage\\fi",
     ].join("\n");
   }
@@ -214,7 +232,7 @@ function editorPage(
     "\\clearpage",
     "\\MIband{CONTENTS}{Issue guide}",
     "\\begin{multicols}{2}",
-    contents(entries, template),
+    contents(entries, template, tools),
     "\\end{multicols}\\clearpage",
   ].join("\n");
 }
@@ -222,7 +240,9 @@ function editorPage(
 function glance(
   entries: ReturnType<typeof orderedStories>,
   template: MagazineTemplate,
+  tools: TexTools,
 ) {
+  const { tex } = tools;
   return [
     "\\MIband{AT A GLANCE}{The issue in numbers}",
     "\\phantomsection\\label{at-a-glance}",
@@ -238,7 +258,8 @@ function glance(
   ].join("\n");
 }
 
-function factTable(story: RenderStory) {
+function factTable(story: RenderStory, tools: TexTools) {
+  const { tex } = tools;
   const facts = story.keyFacts.slice(0, 4);
   const sources = story.sources.flatMap((source) => {
     const href = safeHref(source.url);
@@ -266,7 +287,8 @@ function factTable(story: RenderStory) {
     .join("\n");
 }
 
-function storyText(story: RenderStory, presentation: string) {
+function storyText(story: RenderStory, presentation: string, tools: TexTools) {
+  const { tex, headlineTex, paragraphs } = tools;
   const body = paragraphs(story.summary);
   return [
     "\\Needspace{6\\baselineskip}",
@@ -276,13 +298,13 @@ function storyText(story: RenderStory, presentation: string) {
     story.deck
       ? `{\\itshape\\color{accent} ${headlineTex(story.deck)}\\par}`
       : "",
-    presentation === "feature" ? image(story, "8cm") : "",
+    presentation === "feature" ? image(story, "8cm", tools) : "",
     "\\begin{multicols}{2}",
-    presentation !== "feature" ? image(story, "4.2cm") : "",
+    presentation !== "feature" ? image(story, "4.2cm", tools) : "",
     body,
     story.editorialReason ? `\\MIanalysis{${tex(story.editorialReason)}}` : "",
     "\\end{multicols}",
-    factTable(story),
+    factTable(story, tools),
     "\\par\\smallskip",
   ]
     .filter(Boolean)
@@ -292,7 +314,9 @@ function storyText(story: RenderStory, presentation: string) {
 function references(
   entries: ReturnType<typeof orderedStories>,
   template: MagazineTemplate,
+  tools: TexTools,
 ) {
+  const { tex, headlineTex } = tools;
   return [
     "\\clearpage\\MIband{REFERENCES}{Sources and further reading}\\phantomsection\\label{references}",
     ...template.sections.flatMap((section) => {
@@ -323,7 +347,8 @@ function references(
   ].join("\n");
 }
 
-function backCover(template: MagazineTemplate, title: string) {
+function backCover(template: MagazineTemplate, title: string, tools: TexTools) {
+  const { tex, paragraphs } = tools;
   return [
     "\\clearpage\\thispagestyle{empty}\\noindent\\MIbackPage",
     "\\begin{center}\\vspace*{3cm}",
@@ -353,6 +378,8 @@ export async function renderMagazineTex(input: {
     join(process.cwd(), "latex/templates/issue.tex"),
     "utf8",
   );
+  const tools = createTexTools();
+  const { tex, headlineTex, paragraphs } = tools;
   const entries = orderedStories(input.plan, input.stories, input.template);
   const sections = input.template.sections.flatMap((section) => {
     const items = entries.filter((entry) => entry.section === section.id);
@@ -389,7 +416,7 @@ export async function renderMagazineTex(input: {
       `\\markright{${tex(header)}}`,
       `\\MIband{${tex(section.label.toUpperCase())}}{Issue section}`,
       ...normal.map(({ story, presentation }) =>
-        storyText(story, presentation),
+        storyText(story, presentation, tools),
       ),
       briefs.length
         ? [
@@ -403,20 +430,24 @@ export async function renderMagazineTex(input: {
   });
   const document = [
     `\\hypersetup{pdftitle={${tex(input.title)}},pdfauthor={${tex(input.template.supervisorName)}}}`,
-    cover(input.template, input.title, entries),
+    cover(input.template, input.title, entries, tools),
     editorPage(
       input.editorNote,
       input.editorNoteApproved,
       input.template,
       entries,
+      tools,
     ),
-    glance(entries, input.template),
+    glance(entries, input.template, tools),
     ...sections,
-    references(entries, input.template),
-    backCover(input.template, input.title),
+    references(entries, input.template, tools),
+    backCover(input.template, input.title, tools),
   ].join("\n\n");
   const colors = Object.entries(themes[input.template.theme])
     .map(([name, hex]) => `\\definecolor{${name}}{HTML}{${hex}}`)
     .join("\n");
-  return file.replace("{{COLORS}}", colors).replace("{{DOCUMENT}}", document);
+  return {
+    tex: file.replace("{{COLORS}}", colors).replace("{{DOCUMENT}}", document),
+    removedCharacters: [...tools.removedCharacters],
+  };
 }

@@ -2,6 +2,7 @@ import { selectStoryImages } from "@/lib/magazine/story-images";
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { questionHeadlineWarnings } from "@/lib/magazine/editorial-text";
 import { collapseDuplicateStories } from "@/lib/magazine/dedupe";
 import { z } from "zod";
 import {
@@ -285,7 +286,7 @@ async function saveRenderedTex(input: {
   editorNote: string;
   editorNoteApproved: boolean;
 }) {
-  const tex = await renderMagazineTex({
+  const { tex, removedCharacters } = await renderMagazineTex({
     title: input.edition.title,
     template: input.template,
     plan: input.plan,
@@ -293,6 +294,22 @@ async function saveRenderedTex(input: {
     editorNote: input.editorNote,
     editorNoteApproved: input.editorNoteApproved,
   });
+  const codes = removedCharacters.map(
+    (character) =>
+      `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`,
+  );
+  const warnings = codes.length
+    ? [`Unsupported PDF characters omitted: ${codes.join(", ")}.`]
+    : [];
+  const plannedIds = new Set(input.plan.items.map((item) => item.storyId));
+  warnings.push(
+    ...questionHeadlineWarnings(
+      input.stories.filter((story) => plannedIds.has(story.id)),
+    ),
+  );
+  for (const message of warnings)
+    console.warn(`Draft ${input.edition.id}: ${message}`);
+  const warning = warnings.join(" ") || null;
   const texHash = createHash("sha256").update(tex, "utf8").digest("hex");
   const path = `${input.edition.id}/${texHash}.tex`;
   const { error: uploadError } = await input.admin.storage
@@ -307,7 +324,7 @@ async function saveRenderedTex(input: {
     );
   if (uploadError)
     throw new Error("Could not save the draft magazine source file.");
-  return { path, texHash };
+  return { path, texHash, warning };
 }
 
 export async function rebuildMagazineDraft(options?: {
@@ -345,6 +362,17 @@ export async function rebuildMagazineDraft(options?: {
         .filter(Boolean)
         .join(" ") || null,
   };
+  const rendered = await saveRenderedTex({
+    admin,
+    edition: currentEdition,
+    template,
+    plan: planDetails,
+    stories,
+    editorNote: note,
+    editorNoteApproved: false,
+  });
+  planDetails.warning =
+    [planDetails.warning, rendered.warning].filter(Boolean).join(" ") || null;
   const layout = {
     ...jsonRecord(currentEdition.layout),
     template: toJsonTemplate(template),
@@ -356,15 +384,6 @@ export async function rebuildMagazineDraft(options?: {
       candidateHash: getCandidateStoryHash(eligibleStoryIds),
     },
   } as Json;
-  const rendered = await saveRenderedTex({
-    admin,
-    edition: currentEdition,
-    template,
-    plan: planDetails,
-    stories,
-    editorNote: note,
-    editorNoteApproved: false,
-  });
   const { data, error } = await admin
     .from("editions")
     .update({

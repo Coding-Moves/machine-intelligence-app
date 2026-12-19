@@ -98,11 +98,22 @@ export function escapeTex(value: string) {
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/…/g, "...");
-  const escaped = normalized
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/[\\&%$#_{}~^]/g, (character) => replacements[character]);
-  return escaped.replace(
+  const escaped = normalized.replace(
+    /[\\&%$#_{}~^]/g,
+    (character) => replacements[character],
+  );
+  const mapped = escaped.replace(
     /[αβγδεϵζηθϑικλμµνξοπϖρϱσςτυφϕχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ≤≥≈≠×÷±∓∞∑∏∂∇∈∉∝→←↔⇒⇐⇔°]/g,
     (character) => unicodeMathReplacements[character],
   );
+  const removed = new Set<string>();
+  const supported = /^[\x09\x0a\x0d\x20-\x7e\u00a0-\u017f\u2020-\u2022\u2030\u20ac\u2122]$/u;
+  const tex = Array.from(mapped, (character) => {
+    if (supported.test(character)) return character;
+    const latinForm = character.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (/^[A-Za-z\u00c0-\u017f]$/u.test(latinForm)) return latinForm;
+    removed.add(character);
+    return "";
+  }).join("").replace(/ {2,}/g, " ");
+  return { tex, removedCharacters: [...removed] };
 }
