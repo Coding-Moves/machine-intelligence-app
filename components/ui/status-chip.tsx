@@ -6,6 +6,7 @@ const statusStyle: Record<StoryStatus, string> = {
   ready: "bg-[#e2eee7] text-[#245b45]",
   candidate: "bg-[#e8e9e4] text-[#4f5d55]",
   rejected: "bg-[#f4e5e2] text-[#8e443c]",
+  archived: "bg-[#e8e9e4] text-[#4f5d55]",
   published: "bg-[#e2eee7] text-[#245b45]",
 };
 

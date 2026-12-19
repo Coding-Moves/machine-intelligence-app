@@ -4,10 +4,12 @@ export const MAX_FINAL_PDF_BYTES = 25 * 1024 * 1024;
 export const MAX_FINAL_PDF_PAGES = 25;
 
 export function isApprovedPdfPath(editionId: string, path: string) {
-  return path.startsWith(editionId + "/approved-") &&
+  return (
+    path.startsWith(editionId + "/approved-") &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/.test(
       path.slice((editionId + "/approved-").length),
-    );
+    )
+  );
 }
 
 export async function validateFinalPdf(file: Blob) {

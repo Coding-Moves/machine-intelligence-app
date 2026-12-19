@@ -5,7 +5,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function formatIssueDate(value: string | null) {
   return value
     ? new Date(value).toLocaleDateString("en-PK", {
-        timeZone: "Asia/Karachi", dateStyle: "long",
+        timeZone: "Asia/Karachi",
+        dateStyle: "long",
       })
     : "Not published yet";
 }

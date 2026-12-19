@@ -7,13 +7,12 @@ export type Json =
   | Json[];
 
 export type EditorRole = "admin" | "editor";
-export type EditionStatus = "draft" | "published"
-  | "archived";
+export type EditionStatus = "draft" | "published";
 export type SourceRegion = "pakistan" | "global";
 export type SourceKind = "news" | "official_blog" | "research" | "government";
 export type StorySection = "pakistan" | "global" | "research" | "industry";
 export type StoryStatus =
-  "candidate" | "ready" | "approved" | "rejected" | "published";
+  "candidate" | "ready" | "approved" | "rejected" | "published" | "archived";
 export type ImageLicense =
   | "press_kit"
   | "wikimedia_cc"

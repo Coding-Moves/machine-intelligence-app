@@ -160,7 +160,7 @@ test("short RSS teasers are reported as warnings and skipped", () => {
   );
 });
 
-test("an issue only imports articles from its cycle, while retaining undated new items", () => {
+test("an issue only imports dated articles from its cycle", () => {
   const windowStart = "2026-11-01T00:00:00.000Z";
   const articles = [
     { publishedAt: "2026-10-31T23:59:59.000Z" },
@@ -170,7 +170,6 @@ test("an issue only imports articles from its cycle, while retaining undated new
 
   assert.deepEqual(filterArticlesToIssueWindow(articles, windowStart), [
     articles[1],
-    articles[2],
   ]);
 });
 
@@ -222,8 +221,7 @@ test("title grouping catches alternate headlines for one leadership reinstatemen
   const candidates = [
     {
       id: "reinstatement",
-      headline:
-        "Nvidia Reinstates Jensen Huang as CEO Following Board Review",
+      headline: "Nvidia Reinstates Jensen Huang as CEO Following Board Review",
       title_fingerprint: fingerprintTitle(
         "Nvidia Reinstates Jensen Huang as CEO Following Board Review",
       ),

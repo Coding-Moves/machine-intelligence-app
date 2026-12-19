@@ -131,13 +131,15 @@ export function evaluatePublishReadiness(input: {
   const canPublishWithUpload = blockers.length === 0;
   const uploaded = input.finalPdfSource === "uploaded";
   const hasCurrentPdf = uploaded
-    ? Boolean(input.pdfPath && isApprovedPdfPath(input.editionId, input.pdfPath))
+    ? Boolean(
+        input.pdfPath && isApprovedPdfPath(input.editionId, input.pdfPath),
+      )
     : Boolean(
-    input.pdfPath &&
-    input.texHash &&
-    input.pdfTexHash === input.texHash &&
-    input.pdfPath === `${input.editionId}/${input.texHash}.pdf`,
-  );
+        input.pdfPath &&
+        input.texHash &&
+        input.pdfTexHash === input.texHash &&
+        input.pdfPath === `${input.editionId}/${input.texHash}.pdf`,
+      );
   const pdfPageCount =
     hasCurrentPdf &&
     typeof input.pdfPageCount === "number" &&

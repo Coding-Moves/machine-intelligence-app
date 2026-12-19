@@ -420,11 +420,11 @@ export function DraftIssueEditor({
             Publish checklist
           </h2>
           <p className="text-muted mt-2 max-w-2xl text-sm leading-6">
-            Publishing stays locked for the first fourteen days and the final PDF
-            must be no longer than {publishReadiness.pageLimit} pages. Gemini
-            must finish the automatic checks and layout, every eligible story
-            must be included, the trusted feeds must pass, the editor’s note
-            must be reviewed, and the latest PDF must be ready.
+            Publishing stays locked for the first fourteen days and the final
+            PDF must be no longer than {publishReadiness.pageLimit} pages.
+            Gemini must finish the automatic checks and layout, every eligible
+            story must be included, the trusted feeds must pass, the editor’s
+            note must be reviewed, and the latest PDF must be ready.
           </p>
           <p className="text-muted mt-2 text-xs">
             Earliest publication{" "}
@@ -457,9 +457,16 @@ export function DraftIssueEditor({
           </ul>
         )}
         <div className="mt-6">
-          <PublishIssueDialog editionId={editionId} issueNumber={issueNumber} ready={publishReadiness.canPublish} uploadReady={publishReadiness.canPublishWithUpload} />
+          <PublishIssueDialog
+            editionId={editionId}
+            issueNumber={issueNumber}
+            ready={publishReadiness.canPublish}
+            uploadReady={publishReadiness.canPublishWithUpload}
+          />
           {!publishReadiness.canPublish ? (
-            <span className="text-muted ml-3 text-xs">Locked until every check passes</span>
+            <span className="text-muted ml-3 text-xs">
+              Locked until every check passes
+            </span>
           ) : null}
         </div>
       </section>
